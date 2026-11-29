@@ -811,7 +811,7 @@ async function withCatalogTimeout(promise,label,timeoutMs=18000){
  try{return await Promise.race([promise,new Promise((_,reject)=>{timer=setTimeout(()=>reject(new Error(label+" melewati batas waktu.")),timeoutMs);})]);}
  finally{clearTimeout(timer);}
 }
-async function loadCatalog(){
+async function loadCatalogInternal(){
  catalogLoaded=false;
  $('catalog').innerHTML='<div class="tile muted">Menghubungkan ke katalog…</div>';
  $('catalogMessage').textContent='';
@@ -884,6 +884,16 @@ async function loadCatalog(){
   message('catalogMessage','Keterangan: '+(error?.message||'Permintaan data katalog gagal.'),true);
   console.error('Gagal memuat katalog:',error);
  }
+}
+
+
+let catalogLoadPromise=null;
+async function loadCatalog(force=false){
+ if(catalogLoadPromise)return catalogLoadPromise;
+ if(catalogLoaded&&!force){renderCatalog();return;}
+ catalogLoadPromise=loadCatalogInternal();
+ try{return await catalogLoadPromise;}
+ finally{catalogLoadPromise=null;}
 }
 
 let marketplaceAds=[];
@@ -2211,7 +2221,12 @@ function setupDriverWorkspace(){
  document.body.classList.add('ph-buyer-mode');document.querySelector('.ph-driver-nav')?.classList.remove('hidden');showDriverWorkspacePage('tasks');
 }
 
-await refreshSession();if(!activeBuyerId)await loadCatalog();
+// Start the public catalog immediately, in parallel with restoring a saved login session.
+const catalogStartupPromise=loadCatalog();
+await refreshSession();
+if(!catalogLoaded)await loadCatalog(true);
+else if(activeBuyerId)loadBuyerWishlist().catch(error=>console.warn('Favorit dilewati setelah pemulihan sesi:',error));
+await catalogStartupPromise;
 </script><script>
 if ("serviceWorker" in navigator) {
   window.addEventListener("load", () => {
