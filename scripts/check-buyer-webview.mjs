@@ -56,7 +56,7 @@ if (!sw.includes('pasar-hanakau-buyer-shell-v2') ||
 const rootHtml = readFileSync('index.html', 'utf8');
 for (const [sourcePath, source] of [['index.html', rootHtml], ['buyer/index.html', html]]) {
   const start = source.indexOf('async function loadBuyerOrders({append=false}={})');
-  const end = source.indexOf("\\nfunction productImageHtml", start);
+  const end = source.indexOf("\nfunction productImageHtml", start);
   const ordersCode = start >= 0 && end > start ? source.slice(start, end) : '';
   for (const required of [
     "eq('buyer_id',requestBuyerId)",
@@ -65,6 +65,9 @@ for (const [sourcePath, source] of [['index.html', rootHtml], ['buyer/index.html
     ".order('created_at',{ascending:false}).order('id',{ascending:false})",
     ".limit(buyerOrdersPageSize+1)",
     "state.orders=combinedOrders",
+    "const preserveLoadedOrders=!append&&state.orders.length>0",
+    "const pageDriverInfo=await loadOrderDriverDetails(pageRows.map(order=>order.id))",
+    "const itemIds=(pageRows||[])",
     "state.loading=false",
     "loadBuyerOrders({append:true})"
   ]) {

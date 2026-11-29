@@ -1822,12 +1822,12 @@ function renderBuyerCODPayment(order){
  return '<div class="notice"><b>💵 Pembayaran COD</b><p class="muted">Bayar tunai langsung saat barang pesanan diterima. Siapkan uang sesuai total pesanan.</p></div>';
 }
 const buyerOrdersPageSize=30;
-let buyerOrdersState={accountId:null,orders:[],cursor:null,hasMore:false,loading:false,requestId:0};
+let buyerOrdersState={accountId:null,orders:[],cursor:null,hasMore:false,loading:false,requestId:0,driverInfoByOrder:new Map(),productReviewMap:new Map(),driverRatingMap:new Map()};
 async function loadBuyerOrders({append=false}={}){
  if(!activeBuyerId)return;
  const requestBuyerId=activeBuyerId;
  if(buyerOrdersState.accountId!==requestBuyerId){
-  buyerOrdersState={accountId:requestBuyerId,orders:[],cursor:null,hasMore:false,loading:false,requestId:buyerOrdersState.requestId+1};
+  buyerOrdersState={accountId:requestBuyerId,orders:[],cursor:null,hasMore:false,loading:false,requestId:buyerOrdersState.requestId+1,driverInfoByOrder:new Map(),productReviewMap:new Map(),driverRatingMap:new Map()};
   const currentBox=$('buyerOrders');if(currentBox)currentBox.textContent='Memuat riwayat pesanan…';
  }
  const state=buyerOrdersState;
@@ -1848,28 +1848,37 @@ async function loadBuyerOrders({append=false}={}){
   if(error)throw error;
   const pageRows=(pageData||[]).slice(0,buyerOrdersPageSize);
   const nextHasMore=(pageData||[]).length>buyerOrdersPageSize;
+  const preserveLoadedOrders=!append&&state.orders.length>0;
+  const keepLoadedDetails=append||preserveLoadedOrders;
   let combinedOrders;
-  if(append){
+  if(keepLoadedDetails){
    const merged=new Map(state.orders.map(order=>[order.id,order]));
    pageRows.forEach(order=>merged.set(order.id,order));
    combinedOrders=[...merged.values()].sort((a,b)=>new Date(b.created_at)-new Date(a.created_at)||String(b.id).localeCompare(String(a.id)));
   }else combinedOrders=pageRows;
   const data=combinedOrders;
-  const driverInfoByOrder=await loadOrderDriverDetails(data.map(order=>order.id));
+  const pageDriverInfo=await loadOrderDriverDetails(pageRows.map(order=>order.id));
   if(requestId!==state.requestId||activeBuyerId!==requestBuyerId)return;
- const itemIds=(data||[]).flatMap(o=>(o.order_items||[]).map(i=>i.id));
+ const itemIds=(pageRows||[]).flatMap(o=>(o.order_items||[]).map(i=>i.id));
  const [{data:productReviews,error:productReviewError},{data:driverRatings,error:driverRatingError}]=await Promise.all([
   itemIds.length?supabase.from('product_reviews').select('id,order_item_id,rating,review_text').in('order_item_id',itemIds):Promise.resolve({data:[],error:null}),
-  (data||[]).length?supabase.from('driver_ratings').select('id,order_id,rating,review_text').in('order_id',(data||[]).map(o=>o.id)):Promise.resolve({data:[],error:null})
+  (pageRows||[]).length?supabase.from('driver_ratings').select('id,order_id,rating,review_text').in('order_id',(pageRows||[]).map(o=>o.id)):Promise.resolve({data:[],error:null})
  ]);
  if(productReviewError)console.warn('Ulasan produk belum dapat dimuat:',productReviewError.message);
  if(driverRatingError)console.warn('Penilaian driver belum dapat dimuat:',driverRatingError.message);
  if(requestId!==state.requestId||activeBuyerId!==requestBuyerId)return;
  state.orders=combinedOrders;
- state.hasMore=nextHasMore;
- state.cursor=pageRows.length?{created_at:pageRows[pageRows.length-1].created_at,id:pageRows[pageRows.length-1].id}:(append?state.cursor:null);
- const productReviewMap=new Map((productReviews||[]).map(r=>[r.order_item_id,r]));
- const driverRatingMap=new Map((driverRatings||[]).map(r=>[r.order_id,r]));
+ state.hasMore=preserveLoadedOrders?state.hasMore:nextHasMore;
+ state.cursor=preserveLoadedOrders?state.cursor:(pageRows.length?{created_at:pageRows[pageRows.length-1].created_at,id:pageRows[pageRows.length-1].id}:(append?state.cursor:null));
+ state.driverInfoByOrder=driverInfoByOrder;
+ state.productReviewMap=productReviewMap;
+ state.driverRatingMap=driverRatingMap;
+ const driverInfoByOrder=keepLoadedDetails?new Map(state.driverInfoByOrder):new Map();
+ for(const [orderId,info] of pageDriverInfo)driverInfoByOrder.set(orderId,info);
+ const productReviewMap=keepLoadedDetails?new Map(state.productReviewMap):new Map();
+ for(const review of productReviews||[])productReviewMap.set(review.order_item_id,review);
+ const driverRatingMap=keepLoadedDetails?new Map(state.driverRatingMap):new Map();
+ for(const rating of driverRatings||[])driverRatingMap.set(rating.order_id,rating);
  const noticeBox=$('buyerNotifications');
  const notices=(data||[]).flatMap(o=>(o.order_status_history||[]).map(h=>({order:o.order_number,...h}))).sort((a,b)=>new Date(b.changed_at)-new Date(a.changed_at)).slice(0,5);
  if(noticeBox)noticeBox.innerHTML=notices.length?notices.map(n=>'<div style="padding:6px 0;border-bottom:1px solid #e5eee8"><b>'+escapeHtml(n.order)+'</b> • '+escapeHtml(orderStatusLabel(n.to_status))+'<div class="muted">'+new Date(n.changed_at).toLocaleString('id-ID')+'</div></div>').join(''):'Belum ada perubahan status pesanan.';
