@@ -1,4 +1,4 @@
-const CACHE_NAME = "pasar-hanakau-shell-v8";
+const CACHE_NAME = "pasar-hanakau-shell-v9";
 const APP_SHELL = ["./", "./manifest.webmanifest", "./icons/icon.svg", "./icons/icon-192.png", "./icons/icon-512.png", "./icons/logo-pasar-hanakau.png"];
 
 self.addEventListener("install", event => {

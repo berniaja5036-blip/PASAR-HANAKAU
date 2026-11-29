@@ -47,9 +47,32 @@ if (manifest.start_url !== './' || manifest.scope !== './') {
   throw new Error('Buyer PWA manifest must remain scoped to /buyer/.');
 }
 const sw = readFileSync('buyer/sw.js', 'utf8');
-if (!sw.includes('pasar-hanakau-buyer-shell-v1') ||
+if (!sw.includes('pasar-hanakau-buyer-shell-v2') ||
     !sw.includes('self.clients.claim()') ||
     !sw.includes('caches.match("./")')) {
   throw new Error('Buyer service worker shell/cache behavior is incomplete.');
 }
-console.log('Buyer-only web entry, relative assets, PWA scope, and inline JavaScript verified.');
+
+const rootHtml = readFileSync('index.html', 'utf8');
+for (const [sourcePath, source] of [['index.html', rootHtml], ['buyer/index.html', html]]) {
+  const start = source.indexOf('async function loadBuyerOrders({append=false}={})');
+  const end = source.indexOf("\\nfunction productImageHtml", start);
+  const ordersCode = start >= 0 && end > start ? source.slice(start, end) : '';
+  for (const required of [
+    "eq('buyer_id',requestBuyerId)",
+    "created_at.lt.${state.cursor.created_at}",
+    "id.lt.${state.cursor.id}",
+    ".order('created_at',{ascending:false}).order('id',{ascending:false})",
+    ".limit(buyerOrdersPageSize+1)",
+    "state.orders=combinedOrders",
+    "state.loading=false",
+    "loadBuyerOrders({append:true})"
+  ]) {
+    if (!ordersCode.includes(required)) throw new Error(sourcePath + ' is missing buyer-owned keyset pagination guard: ' + required);
+  }
+  if (!source.includes('id="loadMoreBuyerOrders"') || !source.includes('id="buyerOrdersPaginationStatus"')) {
+    throw new Error(sourcePath + ' is missing the buyer order history pagination controls.');
+  }
+}
+
+console.log('Buyer-only web entry, buyer order pagination, relative assets, PWA scope, and inline JavaScript verified.');

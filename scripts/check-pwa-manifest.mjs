@@ -34,6 +34,8 @@ for (const requiredSize of ["192x192", "512x512"]) {
 const serviceWorkerPath = path.resolve("sw.js");
 if (!fs.existsSync(serviceWorkerPath)) throw new Error("Missing service worker.");
 const serviceWorker = fs.readFileSync(serviceWorkerPath, "utf8");
+if (!serviceWorker.includes('const CACHE_NAME = "pasar-hanakau-shell-v9"')) throw new Error("Root service-worker cache version must advance with app-shell changes.");
+
 for (const required of ["./icons/icon-192.png", "./icons/icon-512.png"]) {
   if (!serviceWorker.includes(required)) throw new Error(`Service worker does not cache/reference ${required}.`);
 }
