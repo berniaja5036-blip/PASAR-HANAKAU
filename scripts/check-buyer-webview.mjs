@@ -47,7 +47,7 @@ if (manifest.start_url !== './' || manifest.scope !== './') {
   throw new Error('Buyer PWA manifest must remain scoped to /buyer/.');
 }
 const sw = readFileSync('buyer/sw.js', 'utf8');
-if (!sw.includes('pasar-hanakau-buyer-shell-v2') ||
+if (!sw.includes('pasar-hanakau-buyer-shell-v3') ||
     !sw.includes('self.clients.claim()') ||
     !sw.includes('caches.match("./")')) {
   throw new Error('Buyer service worker shell/cache behavior is incomplete.');
