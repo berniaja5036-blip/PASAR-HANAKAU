@@ -1406,6 +1406,8 @@ $('adminProducts').addEventListener('click',async e=>{
 
 let activeBuyerId=null;
 let cart={};
+// Status verifikasi harus dideklarasikan pada scope utama sebelum katalog/keranjang berjalan.
+let cartVerificationPending=false,cartVerificationFailed=false;
 let buyerDeliveryPoint=null,sellerPickupPoint=null,legacyShopPickupPoint=null;
 
 const HANAKAU_CENTER=[-4.56188,104.74436];
