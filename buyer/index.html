@@ -1676,6 +1676,35 @@ function clearCheckoutIdempotencyKey(){
  const storageKey=checkoutAttemptStorageKey();
  if(storageKey){try{localStorage.removeItem(storageKey);}catch{}}
 }
+function addCatalogProductToCart(productId,button,fromDetail=false){
+ const product=catalogProducts.find(item=>item.id===productId);
+ const statusId=fromDetail?'detailCartMessage':'catalogMessage';
+ if(!product){message(statusId,'Produk tidak ditemukan. Tutup detail lalu buka kembali katalog.',true);return false;}
+ if(!activeBuyerId){message(statusId,'Silakan masuk sebagai pembeli terlebih dahulu.',true);if(fromDetail)$('productDetailDialog').close();window.openMarketplaceCart();return false;}
+ if(checkoutInProgress){message(statusId,'Checkout sedang diproses. Tunggu sampai selesai.',true);return false;}
+ if(cartVerificationPending||cartVerificationFailed){message(statusId,'Keranjang sedang diverifikasi atau verifikasi gagal. Muat ulang halaman sebelum menambahkan barang.',true);return false;}
+ const id=product.id,stock=Number(product.stock),existing=Number(cart[id]?.quantity||0);
+ if(!Number.isFinite(stock)||stock<1){message(statusId,'Stok produk sedang kosong.',true);return false;}
+ if(existing>=stock){message(statusId,'Jumlah di keranjang sudah mencapai stok tersedia.',true);return false;}
+ cart[id]={id,name:product.name,price:Number(product.price),stock,shopId:product.shop_id,shopName:product.shops?.name||'Toko Pasar Hanakau',quantity:existing+1};
+ try{saveCart();}catch(error){message(statusId,'Barang sudah ditambahkan sementara, tetapi penyimpanan keranjang HP gagal. Periksa ruang penyimpanan dan muat ulang.',true);console.warn('Cart storage failed:',error);}
+ renderCart();
+ message(statusId,'✓ '+product.name+' berhasil ditambahkan. Jumlah di keranjang: '+cart[id].quantity+'.',false);
+ if(fromDetail&&$('productDetailDialog').open)$('productDetailDialog').close();
+ if(typeof showBuyerWorkspacePage==='function')showBuyerWorkspacePage('cart');
+ return true;
+}
+// Use a document-level capture handler so taps in the Android WebView do not depend
+// on bubbling through catalog/dialog containers that may be rearranged by the UI.
+document.addEventListener('click',event=>{
+ const detailAdd=event.target.closest('#detailAddToCart');
+ const catalogAdd=event.target.closest('[data-add-cart]');
+ if(!detailAdd&&!catalogAdd)return;
+ event.preventDefault();event.stopPropagation();event.stopImmediatePropagation();
+ const productId=detailAdd?window.currentProductDetailId:catalogAdd.dataset.addCart;
+ const button=detailAdd||catalogAdd;
+ addCatalogProductToCart(productId,button,Boolean(detailAdd));
+},true);
 function renderCart(){
  const entries=Object.values(cart);let total=0;
  const unavailableEntries=entries.filter(p=>p.unavailable===true);
