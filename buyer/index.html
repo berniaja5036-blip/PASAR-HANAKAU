@@ -784,18 +784,9 @@ function renderCatalog(){
  $('catalog').innerHTML=items.map(p=>'<article class="tile product"><div><button class="product-open" type="button" data-product-detail="'+p.id+'" aria-label="Lihat detail '+escapeHtml(p.name)+'">'+productImageHtml(p.image_path)+'<h3>'+escapeHtml(p.name)+'</h3></button><div class="muted">'+escapeHtml(p.shops?.name||'Toko Pasar Hanakau')+'</div><div class="muted">Kategori: '+escapeHtml(p.categories?.name||'Lainnya')+'</div><div class="muted">'+(Number(p.review_count)>0?'★ '+Number(p.average_rating).toFixed(1)+' ('+Number(p.review_count).toLocaleString('id-ID')+' ulasan)':'Belum ada ulasan')+'</div><p class="muted">'+escapeHtml(p.description||'')+'</p><div class="price">Rp '+Number(p.price).toLocaleString('id-ID')+'</div><div class="muted">Stok: '+p.stock+'</div><button class="btn secondary" style="margin-bottom:6px" type="button" data-wishlist-toggle="'+p.id+'">'+(buyerWishlistIds.has(p.id)?'❤️ Hapus dari favorit':'♡ Simpan favorit')+'</button><button class="btn" data-add-cart="'+p.id+'" data-name="'+escapeHtml(p.name)+'" data-price="'+Number(p.price)+'" data-stock="'+p.stock+'" data-shop="'+p.shop_id+'" data-shop-name="'+escapeHtml(p.shops?.name||'Toko')+'">'+(activeBuyerId?'Tambah ke keranjang':'Masuk untuk membeli')+'</button><button class="btn secondary" style="margin-top:6px" data-chat-shop="'+p.shop_id+'" data-chat-shop-name="'+escapeHtml(p.shops?.name||'Toko')+'">Hubungi toko</button></div></article>').join('');
 }
 $('productDetailDialog').addEventListener('click',event=>{
- const add=event.target.closest('#detailAddToCart');
- const go=event.target.closest('#detailGoToCart');
- if(go){$('productDetailDialog').close();if(activeBuyerId)showBuyerWorkspacePage('cart');else window.openMarketplaceCart();return;}
- if(!add)return;
- if(!activeBuyerId){$('productDetailDialog').close();window.openMarketplaceCart();message('authMessage','Masuk sebagai pembeli untuk menambahkan barang ke keranjang.',false);return;}
- const product=catalogProducts.find(item=>item.id===document.querySelector('[data-product-detail][aria-current="true"]')?.dataset.productDetail)||catalogProducts.find(item=>item.id===window.currentProductDetailId);
- if(!product){message('detailCartMessage','Produk tidak ditemukan. Tutup detail lalu buka kembali.',true);return;}
- if(checkoutInProgress||cartVerificationPending||cartVerificationFailed){message('detailCartMessage','Keranjang sedang diverifikasi. Muat ulang halaman sebelum menambah barang.',true);return;}
- const existing=cart[product.id]?.quantity||0;
- if(existing>=Number(product.stock)){message('detailCartMessage','Stok produk tidak mencukupi.',true);return;}
- cart[product.id]={id:product.id,name:product.name,price:Number(product.price),stock:Number(product.stock),shopId:product.shop_id,shopName:product.shops?.name||'Toko',quantity:existing+1};
- saveCart();renderCart();$('productDetailDialog').close();showBuyerWorkspacePage('cart');message('checkoutMessage','Produk berhasil ditambahkan ke keranjang.');
+ const target=event.target instanceof Element?event.target:event.target?.parentElement;
+ const go=target?.closest('#detailGoToCart');
+ if(go){event.preventDefault();$('productDetailDialog').close();if(activeBuyerId)showBuyerWorkspacePage('cart');else window.openMarketplaceCart();}
 });
 $('closeProductDetail').addEventListener('click',()=>$('productDetailDialog').close());
 $('productDetailDialog').addEventListener('click',e=>{if(e.target===$('productDetailDialog'))$('productDetailDialog').close();});
@@ -1694,16 +1685,25 @@ function addCatalogProductToCart(productId,button,fromDetail=false){
  if(typeof showBuyerWorkspacePage==='function')showBuyerWorkspacePage('cart');
  return true;
 }
-// Use a document-level capture handler so taps in the Android WebView do not depend
-// on bubbling through catalog/dialog containers that may be rearranged by the UI.
+// One delegated click route handles both product cards and the detail dialog.
+window.addPasarHanakauProductToCart=function(productId,button,fromDetail=false){
+ try{
+  const id=String(productId||button?.dataset?.addCart||window.currentProductDetailId||'').trim();
+  if(!id){message(fromDetail?'detailCartMessage':'catalogMessage','ID produk tidak terbaca. Tutup detail dan buka kembali produk.',true);return false;}
+  return addCatalogProductToCart(id,button,fromDetail);
+ }catch(error){
+  console.error('Tambah keranjang gagal:',error);
+  message(fromDetail?'detailCartMessage':'catalogMessage','Barang belum dapat dimasukkan ke keranjang: '+(error?.message||'kesalahan aplikasi'),true);
+  return false;
+ }
+};
 document.addEventListener('click',event=>{
- const detailAdd=event.target.closest('#detailAddToCart');
- const catalogAdd=event.target.closest('[data-add-cart]');
+ const target=event.target instanceof Element?event.target:event.target?.parentElement;
+ const detailAdd=target?.closest('#detailAddToCart');
+ const catalogAdd=target?.closest('[data-add-cart]');
  if(!detailAdd&&!catalogAdd)return;
- event.preventDefault();event.stopPropagation();event.stopImmediatePropagation();
- const productId=detailAdd?window.currentProductDetailId:catalogAdd.dataset.addCart;
- const button=detailAdd||catalogAdd;
- addCatalogProductToCart(productId,button,Boolean(detailAdd));
+ event.preventDefault();
+ window.addPasarHanakauProductToCart(detailAdd?window.currentProductDetailId:catalogAdd.dataset.addCart,detailAdd||catalogAdd,Boolean(detailAdd));
 },true);
 function renderCart(){
  const entries=Object.values(cart);let total=0;
@@ -1766,14 +1766,6 @@ $('catalog').addEventListener('click',async e=>{
  }
  const chat=e.target.closest('[data-chat-shop]');
  if(chat){const button=chat;button.disabled=true;button.textContent='Membuka chat…';try{await openBuyerChatWithShop(chat.dataset.chatShop,chat.dataset.chatShopName);}finally{button.disabled=false;button.textContent='Hubungi toko';}return;}
- const b=e.target.closest('[data-add-cart]');if(!b)return;
- if(!activeBuyerId){message('catalogMessage','Masuk atau daftar sebagai pembeli untuk menambahkan produk ke keranjang.',true);window.openMarketplaceCart();return}
- if(checkoutInProgress){message('catalogMessage','Tunggu sampai proses checkout selesai.',true);return}
- if(cartVerificationPending||cartVerificationFailed){message('catalogMessage','Harga dan stok keranjang belum terverifikasi. Muat ulang halaman sebelum menambah barang.',true);return}
-  const id=b.dataset.addCart,stock=Number(b.dataset.stock),existing=cart[id]?.quantity||0;
- if(existing>=stock){message('catalogMessage','Jumlah di keranjang sudah mencapai stok tersedia.',true);return}
- cart[id]={id,name:b.dataset.name,price:Number(b.dataset.price),stock,shopId:b.dataset.shop,shopName:b.dataset.shopName,quantity:existing+1};
- saveCart();renderCart();message('catalogMessage','Produk ditambahkan ke keranjang.');
 });
 $('cartItems').addEventListener('click',e=>{
  if(checkoutInProgress)return;
