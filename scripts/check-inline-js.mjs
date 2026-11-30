@@ -351,7 +351,14 @@ for (const [surface, source] of [['website', html], ['buyer WebView', buyerCartS
   }
 }
 
-if (!buyerCartSource.includes('function reconcileCartWithCatalog(products)') ||
+if (!buyerCartSource.includes('let cartVerificationRequestId=0,nativeCartImportRequestId=0,nativeCartImportBusy=false;') ||
+    !buyerCartSource.includes('const verificationBuyerId=activeBuyerId;') ||
+    !buyerCartSource.includes('if(verificationRequestId!==cartVerificationRequestId||activeBuyerId!==verificationBuyerId)return;') ||
+    !buyerCartSource.includes('const buyerIdAtStart=activeBuyerId;') ||
+    !buyerCartSource.includes('if(requestId!==nativeCartImportRequestId||activeBuyerId!==buyerIdAtStart)return;') ||
+    !buyerCartSource.includes('if(requestId===nativeCartImportRequestId&&activeBuyerId===buyerIdAtStart){nativeCartImportBusy=false;renderCart();}') ||
+    !buyerCartSource.includes('cartVerificationRequestId++;nativeCartImportRequestId++;nativeCartImportBusy=false;') ||
+    !buyerCartSource.includes('function reconcileCartWithCatalog(products)') ||
     !buyerCartSource.includes(".in('id',cartProductIds)") ||
     !buyerCartSource.includes('const price=Number(latest.price),stock=Number(latest.stock)') ||
     !buyerCartSource.includes('quantity=Math.min(Math.max(1,Math.floor(oldQuantity)),stock)') ||

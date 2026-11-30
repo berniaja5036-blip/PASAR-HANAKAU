@@ -484,6 +484,7 @@ $("copyVapidPrivateKey").addEventListener("click",async()=>{
  catch{message("vapidMessage","Tidak dapat menyalin otomatis. Tekan lama teks kunci lalu pilih Salin.",true);}
 });
 let sessionRefreshSequence=0;
+let cartVerificationRequestId=0,nativeCartImportRequestId=0,nativeCartImportBusy=false;
 async function refreshSession(){
  const refreshId=++sessionRefreshSequence;
  activePanelRole=null;
@@ -494,11 +495,16 @@ async function refreshSession(){
  $('sellerPanel').classList.add('hidden');$('sellerPanel').classList.add('hidden');$('sellerProducts').classList.add('hidden');$('adminPanel').classList.add('hidden');$('buyerPanel').classList.add('hidden');$('driverPanel').classList.add('hidden');$('driverApplyPanel').classList.add('hidden');
  $('catalogPanel').classList.add('hidden');
  hideBuyerWorkspace();
+ // Invalidate asynchronous cart work whenever the authenticated session is re-evaluated.
+ cartVerificationRequestId++;nativeCartImportRequestId++;nativeCartImportBusy=false;
+ cartVerificationPending=false;cartVerificationFailed=false;
  if(!session){sellerShopId=null;activeBuyerId=null;cart={};buyerDeliveryPoint=null;$('catalogPanel').classList.remove('hidden');$('accountPanel').classList.add('hidden');return}
  $('catalogMessage').textContent='';
  activeBuyerId=null;cart={};
  activeAccountUserId=session.user.id;await loadAccountAvatar(activeAccountUserId);
+ if(refreshId!==sessionRefreshSequence)return;
  const {data:profile,error:profileError}=await supabase.from('profiles').select('full_name,role,phone,full_address,account_status').eq('id',session.user.id).maybeSingle();
+ if(refreshId!==sessionRefreshSequence)return;
  if(profileError||!profile){
   await supabase.auth.signOut();activeAccountUserId=null;activePanelRole=null;activeBuyerId=null;
   $('accountPanel').classList.add('hidden');$('rolePanel').classList.remove('hidden');$('authPanel').classList.add('hidden');
@@ -525,8 +531,11 @@ async function refreshSession(){
  $('accountRole').textContent='Peran: Pembeli';
  activePanelRole='buyer';$('buyerPanel').classList.remove('hidden');$('catalogPanel').classList.remove('hidden');
  setupBuyerWorkspace();initBuyerMap();activeBuyerId=session.user.id;loadCart();
- renderBuyerLocationStatus();renderCart();await loadCatalog();await importNativeCartPending();renderCart();
- await loadBuyerOrders();await loadBuyerChatConversations();return;
+ renderBuyerLocationStatus();renderCart();await loadCatalog();
+ if(refreshId!==sessionRefreshSequence)return;
+ await importNativeCartPending();
+ if(refreshId!==sessionRefreshSequence)return;
+ renderCart();await loadBuyerOrders();await loadBuyerChatConversations();return;
  const requestedRole='buyer';
  $('accountRole').textContent='Peran: '+role;
  if(requestedRole && requestedRole!==role && !(role==='buyer' && ['seller','driver'].includes(requestedRole))){$('accountRole').textContent='Akun ini terdaftar sebagai '+role+'. Silakan keluar dan pilih akses yang sesuai.';return}
@@ -832,6 +841,8 @@ async function loadCatalogInternal(){
   // Render barang segera; layanan tambahan tidak boleh menahan katalog utama.
   renderCatalog();
   if(activeBuyerId&&Object.keys(cart).length){
+   const verificationBuyerId=activeBuyerId;
+   const verificationRequestId=++cartVerificationRequestId;
    const cartProductIds=Object.keys(cart);
    cartVerificationPending=true;cartVerificationFailed=false;renderCart();
    try{
@@ -839,6 +850,7 @@ async function loadCatalogInternal(){
      supabase.from('products').select('id,shop_id,name,price,stock,shops(name)').in('id',cartProductIds).eq('status','active').gt('stock',0),
      'Pemeriksaan keranjang',12000
     );
+    if(verificationRequestId!==cartVerificationRequestId||activeBuyerId!==verificationBuyerId)return;
     if(cartResult.error)throw cartResult.error;
     cartVerificationPending=false;cartVerificationFailed=false;
     const changes=reconcileCartWithCatalog(cartResult.data||[]);
@@ -849,6 +861,7 @@ async function loadCatalogInternal(){
     if(changes.restored.length)notices.push(changes.restored.length+' produk kembali tersedia.');
     if(notices.length)message('checkoutMessage',notices.join(' '),changes.unavailable.length>0);
    }catch(cartError){
+    if(verificationRequestId!==cartVerificationRequestId||activeBuyerId!==verificationBuyerId)return;
     cartVerificationPending=false;cartVerificationFailed=Object.keys(cart).length>0;
     message('checkoutMessage','Harga dan stok keranjang belum dapat diverifikasi. Muat ulang halaman sebelum checkout.',true);
     console.warn('Pemeriksaan keranjang gagal:',cartError);
@@ -1547,7 +1560,7 @@ captureDeviceGps('useLegacyShopGps','shopLocationStatus',()=>legacyShopMap,p=>{l
 $('saveLegacyShopLocation').addEventListener('click',async()=>{if(!sellerShopId||!legacyShopPickupPoint){message('shopLocationStatus','Ambil lokasi GPS HP di area toko terlebih dahulu.',true);return}const btn=$('saveLegacyShopLocation');btn.disabled=true;const {error}=await supabase.rpc('seller_set_shop_pickup_location',{p_latitude:legacyShopPickupPoint.latitude,p_longitude:legacyShopPickupPoint.longitude});btn.disabled=false;if(error){message('shopLocationStatus','Gagal menyimpan titik toko: '+error.message,true);return}message('shopLocationStatus','Titik penjemputan toko berhasil disimpan.');});
 
 function cartStorageKey(){return activeBuyerId?'pasar-hanakau-cart-'+activeBuyerId:null;}
-function loadCart(){cartVerificationPending=false;cartVerificationFailed=false;const key=cartStorageKey();if(!key){cart={};return}try{cart=JSON.parse(localStorage.getItem(key)||'{}')||{};}catch{cart={};}}
+function loadCart(){cartVerificationRequestId++;nativeCartImportRequestId++;nativeCartImportBusy=false;cartVerificationPending=false;cartVerificationFailed=false;const key=cartStorageKey();if(!key){cart={};return}try{cart=JSON.parse(localStorage.getItem(key)||'{}')||{};}catch{cart={};}}
 function reconcileCartWithCatalog(products){
  const byId=new Map((products||[]).map(product=>[product.id,product]));
  const changes={price:[],stock:[],unavailable:[],restored:[]};
@@ -1576,9 +1589,10 @@ function reconcileCartWithCatalog(products){
  if(changed)saveCart();
  return changes;
 }
-let nativeCartImportBusy=false;
 async function importNativeCartPending(){
  if(!activeBuyerId||!catalogLoaded||nativeCartImportBusy)return;
+ const buyerIdAtStart=activeBuyerId;
+ const requestId=++nativeCartImportRequestId;
  let raw='';
  try{raw=localStorage.getItem('pasar-hanakau-native-cart-pending')||'';}catch{return}
  if(!raw)return;
@@ -1595,6 +1609,7 @@ async function importNativeCartPending(){
   const {data:rows,error}=await supabase.from('products')
    .select('id,shop_id,name,price,stock,status,shops(name,status)')
    .in('id',ids);
+  if(requestId!==nativeCartImportRequestId||activeBuyerId!==buyerIdAtStart)return;
   if(error)throw error;
   const latestById=new Map((rows||[]).map(row=>[row.id,row]));
   for(const incomingItem of normalized){
@@ -1623,11 +1638,12 @@ async function importNativeCartPending(){
   const unavailable=Object.values(cart).filter(item=>item.unavailable).length;
   message('checkoutMessage',unavailable?'Keranjang dari aplikasi HP tersinkron. Ada '+unavailable+' produk tidak tersedia; hapus produk tersebut sebelum checkout.':'Keranjang dari aplikasi HP berhasil disinkronkan dengan harga dan stok terbaru.',unavailable>0);
  }catch(error){
+  if(requestId!==nativeCartImportRequestId||activeBuyerId!==buyerIdAtStart)return;
   cartVerificationPending=false;cartVerificationFailed=true;
   message('checkoutMessage','Keranjang dari aplikasi HP belum dapat diverifikasi. Data tetap disimpan dan checkout dikunci sampai harga/stok berhasil diperiksa.',true);
   console.warn('Sinkronisasi keranjang native gagal:',error);
  }finally{
-  nativeCartImportBusy=false;renderCart();
+  if(requestId===nativeCartImportRequestId&&activeBuyerId===buyerIdAtStart){nativeCartImportBusy=false;renderCart();}
  }
 }
 window.addEventListener('pasarhanakau:native-cart-pending',()=>{if(activeBuyerId&&catalogLoaded)importNativeCartPending();});
