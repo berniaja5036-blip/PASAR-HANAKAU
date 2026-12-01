@@ -1,5 +1,9 @@
 import { readFileSync, readdirSync } from 'node:fs';
 import { spawnSync } from 'node:child_process';
+import assert from 'node:assert/strict';
+import { randomUUID, webcrypto } from 'node:crypto';
+import { createContext, runInContext } from 'node:vm';
+import { TextEncoder } from 'node:util';
 
 const migrationDirectory = 'supabase/migrations';
 const migrationFiles = readdirSync(migrationDirectory).filter(file => file.endsWith('.sql'));
@@ -365,10 +369,12 @@ for (const [surface, source] of [['website', html], ['buyer WebView', buyerCartS
   if (!source.includes('function checkoutAttemptStorageKey(buyerId=activeBuyerId)') ||
       !keyFunction.includes('async function getCheckoutIdempotencyKey(payload,buyerId=activeBuyerId)') ||
       !keyFunction.includes('if(activeBuyerId!==requestBuyerId)throw new Error(') ||
-      !keyFunction.includes('memoryCheckoutAttempt?.buyerId===requestBuyerId') ||
+      !source.includes('let memoryCheckoutAttempts=new Map();') ||
+      !keyFunction.includes('const memoryAttempt=memoryCheckoutAttempts.get(requestBuyerId);') ||
+      !keyFunction.includes('memoryCheckoutAttempts.set(requestBuyerId,attempt);') ||
       !keyFunction.includes('buyerId:requestBuyerId') ||
       !source.includes('function clearCheckoutIdempotencyKey(buyerId=activeBuyerId)') ||
-      !source.includes('if(memoryCheckoutAttempt?.buyerId===buyerId)memoryCheckoutAttempt=null;') ||
+      !source.includes('memoryCheckoutAttempts.delete(buyerId);') ||
       !checkoutHandler.includes('const checkoutBuyerId=activeBuyerId;') ||
       !checkoutHandler.includes('getCheckoutIdempotencyKey(checkoutPayload,checkoutBuyerId)') ||
       (checkoutHandler.match(/if\(activeBuyerId!==checkoutBuyerId\)return;/g)||[]).length !== 2 ||
@@ -378,6 +384,92 @@ for (const [surface, source] of [['website', html], ['buyer WebView', buyerCartS
     process.exit(1);
   }
 }
+
+function createCheckoutTestStorage({ unavailable = false } = {}) {
+  const values = new Map();
+  return {
+    values,
+    getItem(key) {
+      if (unavailable) throw new Error('Storage unavailable');
+      return values.has(key) ? values.get(key) : null;
+    },
+    setItem(key, value) {
+      if (unavailable) throw new Error('Storage unavailable');
+      values.set(key, value);
+    },
+    removeItem(key) {
+      if (unavailable) throw new Error('Storage unavailable');
+      values.delete(key);
+    }
+  };
+}
+
+async function testCheckoutSessionIsolation(surface, source) {
+  const helperStart = source.indexOf('function checkoutAttemptStorageKey(');
+  let helperEnd = source.indexOf('function addCatalogProductToCart', helperStart);
+  if (helperEnd < 0) helperEnd = source.indexOf('function renderCart', helperStart);
+  if (helperStart < 0 || helperEnd <= helperStart) {
+    throw new Error('Could not isolate checkout idempotency helpers for ' + surface + '.');
+  }
+  const helperSource = source.slice(helperStart, helperEnd);
+  const makeContext = (buyerId, storage, cryptoImpl = { subtle: webcrypto.subtle, randomUUID }) => {
+    const context = createContext({
+      activeBuyerId: buyerId,
+      memoryCheckoutAttempts: new Map(),
+      localStorage: storage,
+      crypto: cryptoImpl,
+      TextEncoder
+    });
+    runInContext(helperSource, context);
+    return context;
+  };
+  const payload = {
+    items: [{ product_id: '00000000-0000-4000-8000-000000000001', quantity: 1 }],
+    delivery_address: 'Alamat pengiriman untuk pengujian',
+    notes: '',
+    voucher_code: null
+  };
+
+  const persistentStorage = createCheckoutTestStorage();
+  const persistentContext = makeContext('buyer-A', persistentStorage);
+  const keyA = await persistentContext.getCheckoutIdempotencyKey(payload, 'buyer-A');
+  persistentContext.activeBuyerId = 'buyer-B';
+  const keyB = await persistentContext.getCheckoutIdempotencyKey(payload, 'buyer-B');
+  assert.notEqual(keyA, keyB, surface + ': different buyers must not share an idempotency key');
+  persistentContext.activeBuyerId = 'buyer-A';
+  assert.equal(await persistentContext.getCheckoutIdempotencyKey(payload, 'buyer-A'), keyA,
+    surface + ': retry must reuse the original buyer key');
+  persistentContext.activeBuyerId = 'buyer-B';
+  persistentContext.clearCheckoutIdempotencyKey('buyer-A');
+  assert.equal(persistentStorage.values.has('pasar-hanakau-checkout-attempt-buyer-B'), true,
+    surface + ': clearing one buyer must preserve another buyer key');
+
+  const memoryOnlyContext = makeContext('buyer-A', createCheckoutTestStorage({ unavailable: true }));
+  const memoryKeyA = await memoryOnlyContext.getCheckoutIdempotencyKey(payload, 'buyer-A');
+  memoryOnlyContext.activeBuyerId = 'buyer-B';
+  const memoryKeyB = await memoryOnlyContext.getCheckoutIdempotencyKey(payload, 'buyer-B');
+  memoryOnlyContext.activeBuyerId = 'buyer-A';
+  assert.equal(await memoryOnlyContext.getCheckoutIdempotencyKey(payload, 'buyer-A'), memoryKeyA,
+    surface + ': in-memory retry must remain scoped to its original buyer');
+  assert.notEqual(memoryKeyA, memoryKeyB,
+    surface + ': storage fallback must not reuse another buyer key');
+
+  let resolveDigest;
+  const delayedCrypto = {
+    randomUUID,
+    subtle: { digest: () => new Promise(resolve => { resolveDigest = resolve; }) }
+  };
+  const raceContext = makeContext('buyer-A', createCheckoutTestStorage(), delayedCrypto);
+  const pendingKey = raceContext.getCheckoutIdempotencyKey(payload, 'buyer-A');
+  raceContext.activeBuyerId = 'buyer-B';
+  assert.equal(typeof resolveDigest, 'function', surface + ': fingerprint should start before the session changes');
+  resolveDigest(new Uint8Array(32).buffer);
+  await assert.rejects(pendingKey, /Sesi pembeli berubah/,
+    surface + ': account switch during fingerprint must abort checkout key generation');
+}
+
+await testCheckoutSessionIsolation('website', html);
+await testCheckoutSessionIsolation('buyer WebView', buyerCartSource);
 
 if (!buyerCartSource.includes('let cartVerificationRequestId=0,nativeCartImportRequestId=0,nativeCartImportBusy=false;') ||
     !buyerCartSource.includes('const verificationBuyerId=activeBuyerId;') ||
