@@ -351,6 +351,34 @@ for (const [surface, source] of [['website', html], ['buyer WebView', buyerCartS
   }
 }
 
+for (const [surface, source] of [['website', html], ['buyer WebView', buyerCartSource]]) {
+  const keyFunctionStart = source.indexOf('async function getCheckoutIdempotencyKey(');
+  const keyFunctionEnd = source.indexOf('function clearCheckoutIdempotencyKey(', keyFunctionStart);
+  const keyFunction = keyFunctionStart >= 0 && keyFunctionEnd > keyFunctionStart
+    ? source.slice(keyFunctionStart, keyFunctionEnd)
+    : '';
+  const checkoutHandlerStart = source.indexOf("$('checkoutButton').addEventListener('click',async()=>{");
+  const checkoutHandlerEnd = source.indexOf('function renderBuyerCODPayment(order)', checkoutHandlerStart);
+  const checkoutHandler = checkoutHandlerStart >= 0 && checkoutHandlerEnd > checkoutHandlerStart
+    ? source.slice(checkoutHandlerStart, checkoutHandlerEnd)
+    : '';
+  if (!source.includes('function checkoutAttemptStorageKey(buyerId=activeBuyerId)') ||
+      !keyFunction.includes('async function getCheckoutIdempotencyKey(payload,buyerId=activeBuyerId)') ||
+      !keyFunction.includes('if(activeBuyerId!==requestBuyerId)throw new Error(') ||
+      !keyFunction.includes('memoryCheckoutAttempt?.buyerId===requestBuyerId') ||
+      !keyFunction.includes('buyerId:requestBuyerId') ||
+      !source.includes('function clearCheckoutIdempotencyKey(buyerId=activeBuyerId)') ||
+      !source.includes('if(memoryCheckoutAttempt?.buyerId===buyerId)memoryCheckoutAttempt=null;') ||
+      !checkoutHandler.includes('const checkoutBuyerId=activeBuyerId;') ||
+      !checkoutHandler.includes('getCheckoutIdempotencyKey(checkoutPayload,checkoutBuyerId)') ||
+      (checkoutHandler.match(/if\(activeBuyerId!==checkoutBuyerId\)return;/g)||[]).length !== 2 ||
+      !checkoutHandler.includes('clearCheckoutIdempotencyKey(checkoutBuyerId);') ||
+      !checkoutHandler.includes('if(activeBuyerId===checkoutBuyerId)message(')) {
+    console.error('Checkout idempotency and completion must stay bound to the buyer session that initiated the request on ' + surface + '.');
+    process.exit(1);
+  }
+}
+
 if (!buyerCartSource.includes('let cartVerificationRequestId=0,nativeCartImportRequestId=0,nativeCartImportBusy=false;') ||
     !buyerCartSource.includes('const verificationBuyerId=activeBuyerId;') ||
     !buyerCartSource.includes('if(verificationRequestId!==cartVerificationRequestId||activeBuyerId!==verificationBuyerId)return;') ||
