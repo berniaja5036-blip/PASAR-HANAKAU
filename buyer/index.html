@@ -1652,7 +1652,7 @@ function formatRupiah(n){return 'Rp '+Number(n||0).toLocaleString('id-ID');}
 function orderStatusLabel(s){return ({pending:'Menunggu konfirmasi',confirmed:'Dikonfirmasi',ready_for_pickup:'Siap dijemput driver',picked_up:'Sudah dijemput driver',delivered:'Terkirim',cancelled:'Dibatalkan'})[s]||s;}
 let checkoutInProgress=false;
 let memoryCheckoutAttempt=null;
-function checkoutAttemptStorageKey(){return activeBuyerId?'pasar-hanakau-checkout-attempt-'+activeBuyerId:null;}
+function checkoutAttemptStorageKey(buyerId=activeBuyerId){return buyerId?'pasar-hanakau-checkout-attempt-'+buyerId:null;}
 async function checkoutPayloadFingerprint(payload){
  const canonical={
   items:payload.items.map(item=>({product_id:item.product_id,quantity:item.quantity})).sort((a,b)=>a.product_id.localeCompare(b.product_id)),
@@ -1664,25 +1664,28 @@ async function checkoutPayloadFingerprint(payload){
  const digest=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(JSON.stringify(canonical)));
  return Array.from(new Uint8Array(digest),byte=>byte.toString(16).padStart(2,'0')).join('');
 }
-async function getCheckoutIdempotencyKey(payload){
+async function getCheckoutIdempotencyKey(payload,buyerId=activeBuyerId){
+ const requestBuyerId=buyerId;
+ if(!requestBuyerId)throw new Error('Sesi pembeli tidak tersedia. Masuk kembali sebelum checkout.');
  const fingerprint=await checkoutPayloadFingerprint(payload);
- const storageKey=checkoutAttemptStorageKey();
+ if(activeBuyerId!==requestBuyerId)throw new Error('Sesi pembeli berubah. Periksa kembali keranjang sebelum checkout.');
+ const storageKey=checkoutAttemptStorageKey(requestBuyerId);
  const validKey=value=>typeof value==='string'&&/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(value);
  if(storageKey){
   try{
    const saved=JSON.parse(localStorage.getItem(storageKey)||'null');
-   if(saved?.fingerprint===fingerprint&&validKey(saved.key)){memoryCheckoutAttempt=saved;return saved.key;}
+   if(saved?.fingerprint===fingerprint&&validKey(saved.key)){memoryCheckoutAttempt={...saved,buyerId:requestBuyerId};return saved.key;}
   }catch{}
  }
- if(memoryCheckoutAttempt?.fingerprint===fingerprint&&validKey(memoryCheckoutAttempt.key))return memoryCheckoutAttempt.key;
- const attempt={key:crypto.randomUUID(),fingerprint};
+ if(memoryCheckoutAttempt?.buyerId===requestBuyerId&&memoryCheckoutAttempt?.fingerprint===fingerprint&&validKey(memoryCheckoutAttempt.key))return memoryCheckoutAttempt.key;
+ const attempt={key:crypto.randomUUID(),fingerprint,buyerId:requestBuyerId};
  memoryCheckoutAttempt=attempt;
  if(storageKey){try{localStorage.setItem(storageKey,JSON.stringify(attempt));}catch{}}
  return attempt.key;
 }
-function clearCheckoutIdempotencyKey(){
- memoryCheckoutAttempt=null;
- const storageKey=checkoutAttemptStorageKey();
+function clearCheckoutIdempotencyKey(buyerId=activeBuyerId){
+ if(memoryCheckoutAttempt?.buyerId===buyerId)memoryCheckoutAttempt=null;
+ const storageKey=checkoutAttemptStorageKey(buyerId);
  if(storageKey){try{localStorage.removeItem(storageKey);}catch{}}
 }
 function addCatalogProductToCart(productId,button,fromDetail=false){
@@ -1840,6 +1843,7 @@ $('checkoutButton').addEventListener('click',async()=>{
  if(cartVerificationPending||cartVerificationFailed){message('checkoutMessage','Harga dan stok keranjang belum terverifikasi. Muat ulang halaman sebelum membuat pesanan.',true);return}
  if(Object.values(cart).some(p=>p.unavailable)){message('checkoutMessage','Hapus produk yang tidak tersedia dari keranjang sebelum checkout.',true);return}
  if(!activeBuyerId){message('checkoutMessage','Silakan masuk sebagai pembeli.',true);return}
+ const checkoutBuyerId=activeBuyerId;
  const address=$('deliveryAddress').value.trim();if(address.length<8){message('checkoutMessage','Isi alamat pengantaran dengan lengkap.',true);return}
  const items=Object.values(cart).map(p=>({product_id:p.id,quantity:p.quantity}));
  if(!items.length){message('checkoutMessage','Keranjang masih kosong.',true);return}
@@ -1860,17 +1864,19 @@ $('checkoutButton').addEventListener('click',async()=>{
     delivery_longitude:buyerDeliveryPoint.longitude,
     voucher_code:$('buyerVoucherCode').value.trim().toUpperCase()||null
    };
-   const idempotencyKey=await getCheckoutIdempotencyKey(checkoutPayload);
+   const idempotencyKey=await getCheckoutIdempotencyKey(checkoutPayload,checkoutBuyerId);
+   if(activeBuyerId!==checkoutBuyerId)return;
    const {data,error}=await supabase.functions.invoke('checkout-with-delivery',{body:{...checkoutPayload,idempotency_key:idempotencyKey}});
+   if(activeBuyerId!==checkoutBuyerId)return;
    if(error){message('checkoutMessage','Pesanan belum berhasil dibuat: '+(error.message||'Periksa koneksi dan coba lagi.'),true);return}
    if(data?.error){message('checkoutMessage','Pesanan belum berhasil dibuat: '+data.error,true);return}
    createdOrders=Array.isArray(data?.orders)?data.orders:[];
    if(!createdOrders.length){message('checkoutMessage','Nomor pesanan belum diterima. Periksa riwayat pesanan sebelum mencoba lagi.',true);return}
   }catch(error){
-   message('checkoutMessage','Pesanan belum berhasil diproses: '+(error?.message||'Terjadi kesalahan.'),true);
+   if(activeBuyerId===checkoutBuyerId)message('checkoutMessage','Pesanan belum berhasil diproses: '+(error?.message||'Terjadi kesalahan.'),true);
    return;
   }
-  clearCheckoutIdempotencyKey();
+  clearCheckoutIdempotencyKey(checkoutBuyerId);
   cart={};saveCart();renderCart();$('buyerVoucherCode').value='';buyerDeliveryPoint=null;if(buyerMap){buyerMap.eachLayer(layer=>{if(layer instanceof L.Marker)buyerMap.removeLayer(layer);});}renderBuyerLocationStatus();$('orderNotes').value='';
   const nums=createdOrders.map(o=>o.order_number).join(', ');
   message('checkoutMessage','Pesanan berhasil dibuat: '+nums+'. Metode pembayaran sementara adalah COD (tunai saat barang diterima). Siapkan pembayaran sesuai total pesanan.');
