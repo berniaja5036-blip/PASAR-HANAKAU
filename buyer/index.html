@@ -1651,7 +1651,7 @@ function saveCart(){const key=cartStorageKey();if(key)localStorage.setItem(key,J
 function formatRupiah(n){return 'Rp '+Number(n||0).toLocaleString('id-ID');}
 function orderStatusLabel(s){return ({pending:'Menunggu konfirmasi',confirmed:'Dikonfirmasi',ready_for_pickup:'Siap dijemput driver',picked_up:'Sudah dijemput driver',delivered:'Terkirim',cancelled:'Dibatalkan'})[s]||s;}
 let checkoutInProgress=false;
-let memoryCheckoutAttempt=null;
+let memoryCheckoutAttempts=new Map();
 function checkoutAttemptStorageKey(buyerId=activeBuyerId){return buyerId?'pasar-hanakau-checkout-attempt-'+buyerId:null;}
 async function checkoutPayloadFingerprint(payload){
  const canonical={
@@ -1674,17 +1674,18 @@ async function getCheckoutIdempotencyKey(payload,buyerId=activeBuyerId){
  if(storageKey){
   try{
    const saved=JSON.parse(localStorage.getItem(storageKey)||'null');
-   if(saved?.fingerprint===fingerprint&&validKey(saved.key)){memoryCheckoutAttempt={...saved,buyerId:requestBuyerId};return saved.key;}
+   if(saved?.fingerprint===fingerprint&&validKey(saved.key)){memoryCheckoutAttempts.set(requestBuyerId,{...saved,buyerId:requestBuyerId});return saved.key;}
   }catch{}
  }
- if(memoryCheckoutAttempt?.buyerId===requestBuyerId&&memoryCheckoutAttempt?.fingerprint===fingerprint&&validKey(memoryCheckoutAttempt.key))return memoryCheckoutAttempt.key;
+ const memoryAttempt=memoryCheckoutAttempts.get(requestBuyerId);
+ if(memoryAttempt?.fingerprint===fingerprint&&validKey(memoryAttempt.key))return memoryAttempt.key;
  const attempt={key:crypto.randomUUID(),fingerprint,buyerId:requestBuyerId};
- memoryCheckoutAttempt=attempt;
+ memoryCheckoutAttempts.set(requestBuyerId,attempt);
  if(storageKey){try{localStorage.setItem(storageKey,JSON.stringify(attempt));}catch{}}
  return attempt.key;
 }
 function clearCheckoutIdempotencyKey(buyerId=activeBuyerId){
- if(memoryCheckoutAttempt?.buyerId===buyerId)memoryCheckoutAttempt=null;
+ memoryCheckoutAttempts.delete(buyerId);
  const storageKey=checkoutAttemptStorageKey(buyerId);
  if(storageKey){try{localStorage.removeItem(storageKey);}catch{}}
 }
