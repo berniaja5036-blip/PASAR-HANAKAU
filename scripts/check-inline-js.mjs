@@ -340,6 +340,75 @@ if (!codOnlyMigration.includes('drop policy if exists order_payment_submissions_
 
 
 const buyerCartSource = readFileSync('buyer/index.html', 'utf8');
+for (const [surface, source] of [['website', html], ['buyer WebView', buyerCartSource]]) {
+  const stateDeclaration = source.indexOf('let cartVerificationPending=false,cartVerificationFailed=false;');
+  const firstStateReference = source.indexOf('cartVerificationPending');
+  if (stateDeclaration < 0 || stateDeclaration !== firstStateReference) {
+    console.error('Cart verification state must be initialized before any session or catalog handler can reference it on ' + surface + '.');
+    process.exit(1);
+  }
+}
+
+function testBuyerAddToCart() {
+  const functionStart = buyerCartSource.indexOf('function addCatalogProductToCart(');
+  const functionEnd = buyerCartSource.indexOf('// One delegated click route handles both product cards and the detail dialog.', functionStart);
+  if (functionStart < 0 || functionEnd <= functionStart) {
+    throw new Error('Could not isolate buyer add-to-cart function for runtime regression test.');
+  }
+  const addFunction = buyerCartSource.slice(functionStart, functionEnd);
+  const messages = [];
+  const context = createContext({
+    activeBuyerId: 'buyer-A',
+    catalogProducts: [{
+      id: 'product-A',
+      name: 'Produk uji',
+      price: 12000,
+      stock: 2,
+      shop_id: 'shop-A',
+      shops: { name: 'Toko Uji' }
+    }],
+    checkoutInProgress: false,
+    cartVerificationPending: false,
+    cartVerificationFailed: false,
+    cart: {},
+    message: (...args) => messages.push(args),
+    saveCart: () => {},
+    renderCart: () => {},
+    showBuyerWorkspacePage: () => {},
+    $: () => ({ open: false, close() {} })
+  });
+  runInContext(addFunction, context);
+  assert.equal(context.addCatalogProductToCart('product-A', null, false), true,
+    'a signed-in buyer can add an active catalog product');
+  assert.equal(context.cart['product-A'].quantity, 1,
+    'first add creates quantity one');
+  assert.equal(context.addCatalogProductToCart('product-A', null, false), true,
+    'buyer can add the same product again');
+  assert.equal(context.cart['product-A'].quantity, 2,
+    'repeated add increments quantity');
+  assert.equal(context.addCatalogProductToCart('product-A', null, false), false,
+    'adding beyond available stock is rejected');
+  assert.equal(context.cart['product-A'].quantity, 2,
+    'stock rejection does not mutate cart quantity');
+
+  context.cartVerificationPending = true;
+  assert.equal(context.addCatalogProductToCart('product-A', null, false), false,
+    'cart changes are blocked while catalog verification is pending');
+  context.cartVerificationPending = false;
+  context.cartVerificationFailed = true;
+  assert.equal(context.addCatalogProductToCart('product-A', null, false), false,
+    'cart changes are blocked after failed verification');
+  context.cartVerificationFailed = false;
+  context.checkoutInProgress = true;
+  assert.equal(context.addCatalogProductToCart('product-A', null, false), false,
+    'cart changes are blocked during checkout');
+  context.checkoutInProgress = false;
+  context.activeBuyerId = null;
+  assert.equal(context.addCatalogProductToCart('product-A', null, false), false,
+    'guest cannot add products to buyer cart');
+  assert.ok(messages.length >= 5, 'blocked actions provide user feedback');
+}
+testBuyerAddToCart();
 const checkoutButtonStatePattern = /finally\s*\{\s*checkoutInProgress\s*=\s*false\s*;\s*button\.textContent\s*=\s*originalButtonText\s*;\s*renderCart\(\)\s*;\s*\}/;
 for (const [surface, source] of [['website', html], ['buyer WebView', buyerCartSource]]) {
   if (!checkoutButtonStatePattern.test(source)) {
