@@ -1485,6 +1485,7 @@ async function loadDriverTasks({append=false}={}){
   const {data,error}=await taskQuery.limit(queryLimit+1);
   if(error){
    if(!append&&loadedBefore===0)box.textContent='Tugas belum dapat dimuat: '+error.message;
+   if(paginationStatus)paginationStatus.textContent='Pembaruan gagal: '+error.message;
    message('driverMessage','Tugas belum dapat dimuat: '+error.message,true);
    return;
   }
@@ -1566,9 +1567,12 @@ async function loadDriverTasks({append=false}={}){
     }
    }
   });
+  if(paginationStatus)paginationStatus.textContent='Tugas berhasil diperbarui • '+new Date().toLocaleTimeString('id-ID');
  }catch(error){
-  if(!append&&loadedBefore===0)box.textContent='Tugas belum dapat dimuat: '+(error?.message||'Terjadi kesalahan.');
-  message('driverMessage','Tugas belum dapat dimuat: '+(error?.message||'Terjadi kesalahan.'),true);
+  const detail=error?.message||'Terjadi kesalahan.';
+  if(!append&&loadedBefore===0)box.textContent='Tugas belum dapat dimuat: '+detail;
+  if(paginationStatus)paginationStatus.textContent='Pembaruan gagal: '+detail;
+  message('driverMessage','Tugas belum dapat dimuat: '+detail,true);
  }finally{
   driverTasksLoading=false;
   if(loadMoreButton){loadMoreButton.hidden=!driverTasksHasMore;loadMoreButton.disabled=false;loadMoreButton.textContent='Muat 20 tugas sebelumnya';}
@@ -1582,7 +1586,7 @@ $('refreshDriverTasks').addEventListener('click',async()=>{
  if(status){status.hidden=false;status.textContent='Menghubungkan ke server dan memperbarui tugas driver…';}
  try{
   await loadDriverTasks();
-  if(status&&!driverTasksLoading)status.textContent='Pemeriksaan tugas selesai pada '+new Date().toLocaleTimeString('id-ID')+'.';
+  // loadDriverTasks writes the actual success/error result into the live status region.
  }catch(error){
   const detail=error?.message||'Periksa koneksi internet lalu coba kembali.';
   if(status)status.textContent='Pembaruan gagal: '+detail;
