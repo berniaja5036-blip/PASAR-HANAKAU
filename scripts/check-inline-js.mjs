@@ -343,7 +343,7 @@ const buyerCartSource = readFileSync('buyer/index.html', 'utf8');
 for (const [surface, source] of [['website', html], ['buyer WebView', buyerCartSource]]) {
   const stateDeclaration = source.indexOf('let cartVerificationPending=false,cartVerificationFailed=false;');
   const firstStateReference = source.indexOf('cartVerificationPending');
-  if (stateDeclaration < 0 || stateDeclaration !== firstStateReference) {
+  if (stateDeclaration < 0 || stateDeclaration + 4 !== firstStateReference) {
     console.error('Cart verification state must be initialized before any session or catalog handler can reference it on ' + surface + '.');
     process.exit(1);
   }
