@@ -176,7 +176,7 @@ jobs:
       - name: Build signed Buyer, Driver, and Admin APKs
         run: |
           cd android
-          gradle --no-daemon clean assembleBuyerRelease assembleDriverRelease assembleAdminRelease bundleBuyerRelease
+          gradle --no-daemon clean assembleBuyerRelease assembleDriverRelease assembleAdminRelease bundleBuyerRelease bundleDriverRelease bundleAdminRelease
           for apk in app/build/outputs/apk/*/release/*.apk; do
             test -s "$apk"
             "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --verbose "$apk"
@@ -200,5 +200,7 @@ jobs:
             android/app/build/outputs/apk/driver/release/*.apk
             android/app/build/outputs/apk/admin/release/*.apk
             android/app/build/outputs/bundle/buyerRelease/*.aab
+            android/app/build/outputs/bundle/driverRelease/*.aab
+            android/app/build/outputs/bundle/adminRelease/*.aab
           if-no-files-found: error
           retention-days: 90
