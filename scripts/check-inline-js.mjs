@@ -768,3 +768,112 @@ if ((html.match(/\$\('refreshSellerOrders'\)\.addEventListener/g) || []).length 
   console.error('Seller order refresh must have one listener and ignore stale responses after the active shop changes.');
   process.exit(1);
 }
+
+
+function createRoleEntryTestElement(initiallyHidden = false) {
+  const classes = new Set(initiallyHidden ? ['hidden'] : []);
+  return {
+    value: '',
+    placeholder: '',
+    textContent: '',
+    style: {},
+    classList: {
+      add: (...names) => names.forEach(name => classes.add(name)),
+      remove: (...names) => names.forEach(name => classes.delete(name)),
+      toggle: (name, force) => {
+        const enabled = force === undefined ? !classes.has(name) : Boolean(force);
+        if (enabled) classes.add(name);
+        else classes.delete(name);
+        return enabled;
+      },
+      contains: name => classes.has(name)
+    }
+  };
+}
+
+function testAndroidPartnerRoleAutoEntry(clientRole, expectedRole) {
+  const roleButtons = [
+    { entryRole: 'buyer', openRegister: 'no' },
+    { entryRole: 'buyer', openRegister: 'yes' },
+    { entryRole: 'buyer', openRegister: 'no' },
+    { entryRole: 'seller', openRegister: 'no' },
+    { entryRole: 'driver', openRegister: 'no' },
+    { entryRole: 'admin', openRegister: 'no' }
+  ].map(({ entryRole, openRegister }) => ({
+    dataset: { entryRole, openRegister },
+    clickHandler: null,
+    addEventListener(name, handler) {
+      if (name === 'click') this.clickHandler = handler;
+    },
+    click() {
+      if (this.clickHandler) this.clickHandler();
+    }
+  }));
+  const elementIds = [
+    'rolePanel', 'catalogPanel', 'authPanel', 'authTitle', 'authDescription',
+    'signUp', 'registrationDetails', 'legalConsent', 'registrationHeading',
+    'registerNameLabel', 'registerFullName', 'registerAddressLabel',
+    'registerAddress', 'registerPhoneLabel', 'registerPhone', 'password',
+    'email', 'authMessage'
+  ];
+  const elements = new Map(elementIds.map(id => [
+    id,
+    createRoleEntryTestElement(['authPanel', 'registrationDetails', 'legalConsent'].includes(id))
+  ]));
+  const context = createContext({
+    document: {
+      querySelectorAll(selector) {
+        assert.equal(selector, '[data-entry-role]');
+        return roleButtons;
+      },
+      querySelector(selector) {
+        const match = selector.match(/^\[data-entry-role="(buyer|seller|driver|admin)"\]$/);
+        return match
+          ? roleButtons.find(button => button.dataset.entryRole === match[1]) || null
+          : null;
+      }
+    },
+    window: { location: { search: clientRole ? '?client=' + encodeURIComponent(clientRole) : '' } },
+    URLSearchParams,
+    $: id => {
+      const element = elements.get(id);
+      if (!element) throw new Error('Missing role-entry test element: ' + id);
+      return element;
+    },
+    message: () => {}
+  });
+
+  const roleEntryStart = html.indexOf('let selectedEntryRole=null;');
+  const roleEntryEnd = html.indexOf("$('signIn').addEventListener", roleEntryStart);
+  if (roleEntryStart < 0 || roleEntryEnd <= roleEntryStart) {
+    throw new Error('Could not isolate Android partner role-entry initialization.');
+  }
+  runInContext(html.slice(roleEntryStart, roleEntryEnd), context);
+
+  const selectedRole = runInContext('selectedEntryRole', context);
+  if (expectedRole === null) {
+    assert.equal(selectedRole, null, 'unsupported client role must not auto-enter');
+    assert.equal(elements.get('rolePanel').classList.contains('hidden'), false);
+    assert.equal(elements.get('authPanel').classList.contains('hidden'), true);
+    return;
+  }
+
+  assert.equal(selectedRole, expectedRole, expectedRole + ' Android app must open its matching login role');
+  assert.equal(runInContext('signupFormJustOpened', context), false,
+    expectedRole + ' role entry must initialize signup state before the automatic click');
+  assert.equal(elements.get('rolePanel').classList.contains('hidden'), true);
+  assert.equal(elements.get('catalogPanel').classList.contains('hidden'), true);
+  assert.equal(elements.get('authPanel').classList.contains('hidden'), false);
+  assert.equal(
+    elements.get('authTitle').textContent,
+    'Masuk atau daftar sebagai ' + (expectedRole === 'driver' ? 'Driver' : 'Admin')
+  );
+  assert.equal(elements.get('signUp').classList.contains('hidden'), expectedRole === 'admin',
+    'Admin login must not expose self-registration');
+}
+
+testAndroidPartnerRoleAutoEntry('driver', 'driver');
+testAndroidPartnerRoleAutoEntry('admin', 'admin');
+testAndroidPartnerRoleAutoEntry('buyer', null);
+testAndroidPartnerRoleAutoEntry('unknown', null);
+console.log('Android Driver/Admin role auto-entry runtime regression checks passed.');
