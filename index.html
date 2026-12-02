@@ -2334,7 +2334,7 @@ function showSellerWorkspacePage(page){
  const products=$('sellerProducts'),account=$('accountPanel'),setup=$('sellerPanel');
  products?.classList.toggle('hidden',page==='account'||products.dataset.shopReady!=='yes');
  account?.classList.toggle('hidden',page!=='account');
- setup?.classList.toggle('hidden',page==='account'||products.dataset.shopReady==='yes');
+ setup?.classList.toggle('hidden',page!=='products'||products.dataset.shopReady==='yes');
  ['products','orders','chat','finance'].forEach(key=>{const node=$('sellerPage'+key[0].toUpperCase()+key.slice(1));if(node)node.hidden=key!==page;});
  document.querySelectorAll('.ph-seller-nav [data-seller-page]').forEach(button=>button.setAttribute('aria-current',button.dataset.sellerPage===page?'page':'false'));
  window.scrollTo({top:0,behavior:'smooth'});
@@ -2346,7 +2346,7 @@ function setupSellerWorkspace(){
  const panel=$('sellerProducts');
  if(panel&&!panel.dataset.pagesReady){
   const intro=document.createElement('div');intro.className='seller-workspace-intro';
-  while(panel.firstChild&&!(panel.firstChild.nodeType===1&&panel.firstChild.matches('details.workspace-group'))){intro.append(panel.firstChild);}
+  while(panel.firstChild&&panel.firstChild.nodeType===1&&['H2','P'].includes(panel.firstChild.tagName)){intro.append(panel.firstChild);}
   panel.prepend(intro);
   const pages={products:document.createElement('section'),orders:document.createElement('section'),chat:document.createElement('section'),finance:document.createElement('section')};
   Object.entries(pages).forEach(([key,node])=>{node.id='sellerPage'+key[0].toUpperCase()+key.slice(1);node.className='seller-workspace-page';node.hidden=key!=='products';});
