@@ -153,6 +153,7 @@ jobs:
           buyer = Path("buyer/index.html").read_text(encoding="utf-8")
           expected = {
               "buyer": "id.pasarhanakau.mobile",
+              "seller": "id.pasarhanakau.seller",
               "driver": "id.pasarhanakau.driver",
               "admin": "id.pasarhanakau.admin",
           }
@@ -161,7 +162,7 @@ jobs:
                   raise SystemExit(f"Missing or changed {flavor} package ID")
           if "BuildConfig.FLAVOR" not in activity or "PARTNER_HOME_URL" not in activity:
               raise SystemExit("Android role flavor routing is missing")
-          for role in ("driver", "admin"):
+          for role in ("seller", "driver", "admin"):
               if 'new URLSearchParams(window.location.search).get("client")' not in root or """[data-entry-role="'+requestedClientRole+'"]""" not in root:
                   raise SystemExit("Dedicated partner role auto-entry is missing")
               if f'data-entry-role="{role}"' not in root:
@@ -170,19 +171,20 @@ jobs:
               raise SystemExit("Buyer and partner web apps must use the same Supabase project")
           if "buyer/?client=buyer" not in activity:
               raise SystemExit("Buyer app route must remain unchanged")
-          print("Three unique Android package IDs, role routing, and shared Supabase project verified.")
+          print("Four unique Android package IDs, role routing, and shared Supabase project verified.")
           PY
 
-      - name: Build signed Buyer, Driver, and Admin APKs
+      - name: Build signed Buyer, Seller, Driver, and Admin APKs
         run: |
           cd android
-          gradle --no-daemon clean assembleBuyerRelease assembleDriverRelease assembleAdminRelease bundleBuyerRelease bundleDriverRelease bundleAdminRelease
+          gradle --no-daemon clean assembleBuyerRelease assembleSellerRelease assembleDriverRelease assembleAdminRelease bundleBuyerRelease bundleSellerRelease bundleDriverRelease bundleAdminRelease
           for apk in app/build/outputs/apk/*/release/*.apk; do
             test -s "$apk"
             "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --verbose "$apk"
             package="$("$ANDROID_HOME/build-tools/35.0.0/aapt" dump badging "$apk" | sed -n "s/^package: name='\\([^']*\\)'.*/\\1/p")"
             case "$apk" in
               */buyer/*) expected="id.pasarhanakau.mobile" ;;
+              */seller/*) expected="id.pasarhanakau.seller" ;;
               */driver/*) expected="id.pasarhanakau.driver" ;;
               */admin/*) expected="id.pasarhanakau.admin" ;;
               *) echo "Unexpected APK output path: $apk"; exit 1 ;;
@@ -197,9 +199,11 @@ jobs:
           name: pasar-hanakau-android-role-apps
           path: |
             android/app/build/outputs/apk/buyer/release/*.apk
+            android/app/build/outputs/apk/seller/release/*.apk
             android/app/build/outputs/apk/driver/release/*.apk
             android/app/build/outputs/apk/admin/release/*.apk
             android/app/build/outputs/bundle/buyerRelease/*.aab
+            android/app/build/outputs/bundle/sellerRelease/*.aab
             android/app/build/outputs/bundle/driverRelease/*.aab
             android/app/build/outputs/bundle/adminRelease/*.aab
           if-no-files-found: error
