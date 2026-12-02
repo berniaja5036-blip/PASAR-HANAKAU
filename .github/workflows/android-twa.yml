@@ -143,6 +143,36 @@ jobs:
           print("Dedicated buyer WebView and Android route verified; root website remains independent")
           PY
 
+      - name: Verify shared backend and isolated Android roles
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          gradle = Path("android/app/build.gradle").read_text(encoding="utf-8")
+          activity = Path("android/app/src/main/java/id/pasarhanakau/mobile/MainActivity.java").read_text(encoding="utf-8")
+          root = Path("index.html").read_text(encoding="utf-8")
+          buyer = Path("buyer/index.html").read_text(encoding="utf-8")
+          expected = {
+              "buyer": "id.pasarhanakau.mobile",
+              "driver": "id.pasarhanakau.driver",
+              "admin": "id.pasarhanakau.admin",
+          }
+          for flavor, package in expected.items():
+              if f"applicationId '{package}'" not in gradle:
+                  raise SystemExit(f"Missing or changed {flavor} package ID")
+          if "BuildConfig.FLAVOR" not in activity or "PARTNER_HOME_URL" not in activity:
+              raise SystemExit("Android role flavor routing is missing")
+          for role in ("driver", "admin"):
+              if f'window.location.search).get("client")' not in root or f'data-entry-role="'+requestedClientRole' not in root:
+                  raise SystemExit("Dedicated partner role auto-entry is missing")
+              if f'data-entry-role="{role}"' not in root:
+                  raise SystemExit(f"Root site is missing {role} entry")
+          if "wnnnhiocyyozlkfqupav.supabase.co" not in root or "wnnnhiocyyozlkfqupav.supabase.co" not in buyer:
+              raise SystemExit("Buyer and partner web apps must use the same Supabase project")
+          if "buyer/?client=buyer" not in activity:
+              raise SystemExit("Buyer app route must remain unchanged")
+          print("Three unique Android package IDs, role routing, and shared Supabase project verified.")
+          PY
+
       - name: Build signed Buyer, Driver, and Admin APKs
         run: |
           cd android
@@ -150,6 +180,15 @@ jobs:
           for apk in app/build/outputs/apk/*/release/*.apk; do
             test -s "$apk"
             "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --verbose "$apk"
+            package="$(aapt dump badging "$apk" | sed -n "s/^package: name='\\([^']*\\)'.*/\\1/p")"
+            case "$apk" in
+              */buyer/*) expected="id.pasarhanakau.mobile" ;;
+              */driver/*) expected="id.pasarhanakau.driver" ;;
+              */admin/*) expected="id.pasarhanakau.admin" ;;
+              *) echo "Unexpected APK output path: $apk"; exit 1 ;;
+            esac
+            test "$package" = "$expected" || { echo "Package mismatch: $apk ($package)"; exit 1; }
+            echo "Verified signed APK: $apk ($package)"
           done
 
       - name: Upload Android release artifacts
