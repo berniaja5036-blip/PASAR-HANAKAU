@@ -375,6 +375,7 @@ function testBuyerAddToCart() {
     saveCart: () => {},
     renderCart: () => {},
     showBuyerWorkspacePage: () => {},
+    window: { openMarketplaceCart: () => {} },
     $: () => ({ open: false, close() {} })
   });
   runInContext(addFunction, context);
