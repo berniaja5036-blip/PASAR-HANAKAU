@@ -24,6 +24,11 @@ android {
             applicationId 'id.pasarhanakau.mobile'
             resValue 'string', 'app_name', 'Pasar Hanakau'
         }
+        seller {
+            dimension 'client'
+            applicationId 'id.pasarhanakau.seller'
+            resValue 'string', 'app_name', 'Pasar Hanakau Penjual'
+        }
         driver {
             dimension 'client'
             applicationId 'id.pasarhanakau.driver'
