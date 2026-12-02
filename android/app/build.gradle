@@ -21,7 +21,8 @@ android {
     productFlavors {
         buyer {
             dimension 'client'
-                resValue 'string', 'app_name', 'Pasar Hanakau'
+            applicationId 'id.pasarhanakau.mobile'
+            resValue 'string', 'app_name', 'Pasar Hanakau'
         }
         driver {
             dimension 'client'
@@ -66,6 +67,7 @@ android {
 
     buildFeatures {
         compose true
+        buildConfig true
     }
 
     compileOptions {
