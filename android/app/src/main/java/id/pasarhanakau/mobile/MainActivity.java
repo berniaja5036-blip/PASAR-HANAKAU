@@ -35,8 +35,10 @@ import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 
 public class MainActivity extends Activity {
-    private static final String HOME_URL =
+    private static final String BUYER_HOME_URL =
         "https://berniaja5036-blip.github.io/PASAR-HANAKAU/buyer/?client=buyer";
+    private static final String PARTNER_HOME_URL =
+        "https://berniaja5036-blip.github.io/PASAR-HANAKAU/?client=" + BuildConfig.FLAVOR;
     private static final String APP_HOST = "berniaja5036-blip.github.io";
     public static final String EXTRA_NATIVE_CART = "id.pasarhanakau.mobile.EXTRA_NATIVE_CART";
 
@@ -86,6 +88,10 @@ public class MainActivity extends Activity {
     private void syncFcmToken(String accessToken, boolean remove, boolean notifyUser) {
         if (accessToken == null || accessToken.trim().isEmpty()) {
             if (notifyUser) notifyNotificationStatus("Sesi masuk tidak ditemukan. Silakan masuk kembali.", true);
+            return;
+        }
+        if (!"buyer".equals(BuildConfig.FLAVOR)) {
+            if (notifyUser) notifyNotificationStatus("Notifikasi push Android untuk aplikasi ini akan diaktifkan setelah konfigurasi Firebase Driver/Admin disiapkan.", true);
             return;
         }
         FirebaseMessaging.getInstance().getToken().addOnSuccessListener(token -> {
@@ -352,7 +358,7 @@ public class MainActivity extends Activity {
         }
 
         if (savedInstanceState == null) {
-            webView.loadUrl(HOME_URL);
+            webView.loadUrl("buyer".equals(BuildConfig.FLAVOR) ? BUYER_HOME_URL : PARTNER_HOME_URL);
         } else {
             webView.restoreState(savedInstanceState);
         }
