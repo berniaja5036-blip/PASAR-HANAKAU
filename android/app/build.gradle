@@ -17,6 +17,24 @@ android {
     namespace 'id.pasarhanakau.mobile'
     compileSdk 35
 
+    flavorDimensions 'client'
+    productFlavors {
+        buyer {
+            dimension 'client'
+                resValue 'string', 'app_name', 'Pasar Hanakau'
+        }
+        driver {
+            dimension 'client'
+            applicationId 'id.pasarhanakau.driver'
+            resValue 'string', 'app_name', 'Pasar Hanakau Driver'
+        }
+        admin {
+            dimension 'client'
+            applicationId 'id.pasarhanakau.admin'
+            resValue 'string', 'app_name', 'Pasar Hanakau Admin'
+        }
+    }
+
     defaultConfig {
         applicationId 'id.pasarhanakau.mobile'
         minSdk 24
@@ -57,6 +75,13 @@ android {
 
     kotlinOptions {
         jvmTarget = '17'
+    }
+}
+
+// Firebase config currently exists only for Buyer; skip other flavor processing until registered.
+tasks.configureEach { task ->
+    if (task.name.toLowerCase().contains('googleservices') && !task.name.toLowerCase().contains('buyer')) {
+        task.enabled = false
     }
 }
 
