@@ -267,10 +267,10 @@ if (!checkoutRetryPreflightMigration.includes("auth.role(), '') <> 'service_role
   console.error('Checkout retry preflight must remain service-role-only and detect an in-progress attempt.');
   process.exit(1);
 }
-if (!appSourceForDriverChecks.includes('async function getCheckoutIdempotencyKey(payload)') ||
-    !appSourceForDriverChecks.includes('function checkoutAttemptStorageKey(){return activeBuyerId?') ||
+if (!appSourceForDriverChecks.includes('async function getCheckoutIdempotencyKey(payload,buyerId=activeBuyerId)') ||
+    !appSourceForDriverChecks.includes('function checkoutAttemptStorageKey(buyerId=activeBuyerId)') ||
     !appSourceForDriverChecks.includes('idempotency_key:idempotencyKey') ||
-    !appSourceForDriverChecks.includes('clearCheckoutIdempotencyKey();')) {
+    !appSourceForDriverChecks.includes('clearCheckoutIdempotencyKey(checkoutBuyerId);')) {
   console.error('Buyer checkout must persist a per-account retry key and clear it only after success.');
   process.exit(1);
 }
