@@ -451,6 +451,11 @@ $('uploadProfileAvatar').addEventListener('click',async()=>{
  $('profileAvatarInput').value='';await loadAccountAvatar(activeAccountUserId);
  button.disabled=false;message('profileAvatarMessage','Foto profil berhasil diperbarui.');
 });
+// Native Android bridge reports its asynchronous result here (including permission denial and Firebase setup errors).
+window.PasarHanakauNotify=function(text,isError=false){
+ message("pushStatusMessage",text||"Status notifikasi tidak tersedia.",!!isError);
+ const button=$("enablePushNotifications");if(button){button.disabled=false;button.textContent="Aktifkan notifikasi di HP";}
+};
 const PUSH_FUNCTION_URL = SUPABASE_URL + "/functions/v1/push-notifications";
 async function callPushFunction(payload){
  const {data:{session}}=await supabase.auth.getSession();
@@ -1569,7 +1574,23 @@ async function loadDriverTasks({append=false}={}){
   if(loadMoreButton){loadMoreButton.hidden=!driverTasksHasMore;loadMoreButton.disabled=false;loadMoreButton.textContent='Muat 20 tugas sebelumnya';}
  }
 }
-$('refreshDriverTasks').addEventListener('click',loadDriverTasks);
+$('refreshDriverTasks').addEventListener('click',async()=>{
+ const button=$('refreshDriverTasks'),status=$('driverTaskPaginationStatus');
+ if(button.disabled||driverTasksLoading)return;
+ const original=button.textContent;
+ button.disabled=true;button.textContent='↻ Memuat ulang…';
+ if(status){status.hidden=false;status.textContent='Menghubungkan ke server dan memperbarui tugas driver…';}
+ try{
+  await loadDriverTasks();
+  if(status&&!driverTasksLoading)status.textContent='Pemeriksaan tugas selesai pada '+new Date().toLocaleTimeString('id-ID')+'.';
+ }catch(error){
+  const detail=error?.message||'Periksa koneksi internet lalu coba kembali.';
+  if(status)status.textContent='Pembaruan gagal: '+detail;
+  message('driverMessage','Tugas belum berhasil diperbarui: '+detail,true);
+ }finally{
+  button.disabled=false;button.textContent=original;
+ }
+});
 $('loadMoreDriverTasks').addEventListener('click',()=>loadDriverTasks({append:true}));
 $('driverNotifications').addEventListener('click',e=>{const link=e.target.closest('[data-driver-task-id]');if(!link)return;const card=$('driver-task-'+link.dataset.driverTaskId);if(!card)return;card.scrollIntoView({behavior:'smooth',block:'center'});card.setAttribute('tabindex','-1');card.focus({preventScroll:true});card.style.outline='2px solid #2f855a';card.style.outlineOffset='3px';setTimeout(()=>{card.style.outline='';card.style.outlineOffset='';},2200);});
 $('driverTasks').addEventListener('click',async e=>{const feeBtn=e.target.closest('[data-confirm-driver-fee]');if(feeBtn){const card=feeBtn.closest('.tile'),method=card?.querySelector('[data-fee-method]')?.value||'cash';if(!confirm('Pastikan ongkos kirim sudah benar-benar diterima dari pembeli. Konfirmasi?'))return;feeBtn.disabled=true;const {error}=await supabase.rpc('driver_confirm_delivery_fee',{p_order_id:feeBtn.dataset.confirmDriverFee,p_payment_method:method});if(error){message('driverMessage','Konfirmasi ongkir gagal: '+error.message,true);feeBtn.disabled=false;return;}message('driverMessage','Penerimaan ongkir berhasil dikonfirmasi.');await loadDriverTasks();return;}const btn=e.target.closest('[data-delivery-id][data-delivery-status]');if(!btn)return;btn.disabled=true;message('driverMessage','Memperbarui status pengiriman…');const {error}=await supabase.rpc('driver_update_delivery_status',{p_delivery_id:btn.dataset.deliveryId,p_new_status:btn.dataset.deliveryStatus,p_note:''});if(error){message('driverMessage','Status belum berubah: '+error.message,true);btn.disabled=false;return}message('driverMessage','Status pengiriman berhasil diperbarui.');await loadDriverTasks();});
