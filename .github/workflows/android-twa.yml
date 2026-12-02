@@ -143,18 +143,23 @@ jobs:
           print("Dedicated buyer WebView and Android route verified; root website remains independent")
           PY
 
-      - name: Build signed standalone APK and Android App Bundle
+      - name: Build signed Buyer, Driver, and Admin APKs
         run: |
           cd android
-          gradle --no-daemon clean assembleRelease bundleRelease
-          "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --verbose app/build/outputs/apk/release/app-release.apk
+          gradle --no-daemon clean assembleBuyerRelease assembleDriverRelease assembleAdminRelease bundleBuyerRelease
+          for apk in app/build/outputs/apk/*/release/*.apk; do
+            test -s "$apk"
+            "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --verbose "$apk"
+          done
 
       - name: Upload Android release artifacts
         uses: actions/upload-artifact@v4
         with:
-          name: pasar-hanakau-android-standalone
+          name: pasar-hanakau-android-role-apps
           path: |
-            android/app/build/outputs/apk/release/app-release.apk
-            android/app/build/outputs/bundle/release/app-release.aab
+            android/app/build/outputs/apk/buyer/release/*.apk
+            android/app/build/outputs/apk/driver/release/*.apk
+            android/app/build/outputs/apk/admin/release/*.apk
+            android/app/build/outputs/bundle/buyerRelease/*.aab
           if-no-files-found: error
           retention-days: 90
