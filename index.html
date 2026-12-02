@@ -192,6 +192,18 @@ body:not(.ph-guest-mode) .market-header-actions{display:none}
 .ad-sponsored-card small{display:block;margin:4px 0;color:#7b897d;font-size:10px}.ad-sponsored-card .btn{width:100%;margin-top:7px;padding:8px;font-size:11px}
 @media(max-width:420px){.ad-seller-card,.ad-admin-card{padding:12px}.ad-form-grid{gap:6px}.market-hero.has-ad{min-height:195px}.market-hero.has-ad .hero-copy{max-width:90%;padding:15px}.market-hero.has-ad .hero-copy h2{font-size:21px}.ad-sponsored-card img{height:100px}}
 @media(min-width:760px){.ad-sponsored-grid{grid-template-columns:repeat(4,minmax(0,1fr))}.market-hero.has-ad{min-height:260px}.market-hero.has-ad .hero-copy h2{font-size:30px}}
+
+/* Dedicated seller workspace: isolate seller tools from buyer, driver and admin UI. */
+body.ph-seller-mode .top,body.ph-seller-mode #rolePanel,body.ph-seller-mode #catalogPanel,body.ph-seller-mode #buyerPanel,body.ph-seller-mode #driverPanel,body.ph-seller-mode #driverApplyPanel,body.ph-seller-mode #adminPanel,body.ph-seller-mode footer{display:none!important}
+body.ph-seller-mode main.wrap{padding-top:12px;padding-bottom:104px}
+body.ph-seller-mode #sellerProducts{border:0;background:transparent;box-shadow:none;padding:0;margin:0}
+body.ph-seller-mode #sellerProducts>.seller-workspace-intro{background:#fff;border:1px solid #e4ece4;border-radius:16px;padding:15px;margin:0 0 12px}
+body.ph-seller-mode .seller-workspace-page{background:#fff;border:1px solid #e4ece4;border-radius:17px;padding:14px;margin:12px 0;box-shadow:0 4px 16px #18332908}
+body.ph-seller-mode .seller-workspace-page[hidden]{display:none!important}
+body.ph-seller-mode #sellerPanel{margin-top:0}
+body.ph-seller-mode #accountPanel{margin-top:10px}
+body.ph-seller-mode .ph-seller-nav button{font-size:10px}
+body.ph-seller-mode .ph-seller-nav button[aria-current="page"]{color:#075b32;background:#eff8ef}
 </style>
 <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY=" crossorigin="">
 </head>
@@ -508,7 +520,7 @@ async function refreshSession(){
  const {data:{session}}=await supabase.auth.getSession();
  if(refreshId!==sessionRefreshSequence)return;
  document.body.classList.toggle('ph-guest-mode',!session);
- document.body.classList.remove('ph-driver-mode');
+ document.body.classList.remove('ph-driver-mode','ph-seller-mode');
  $('rolePanel').classList.toggle('hidden',!!session);$('authPanel').classList.toggle('hidden',!!session || !selectedEntryRole);$('accountPanel').classList.toggle('hidden',!session);
  $('sellerPanel').classList.add('hidden');$('sellerPanel').classList.add('hidden');$('sellerProducts').classList.add('hidden');$('adminPanel').classList.add('hidden');$('buyerPanel').classList.add('hidden');$('driverPanel').classList.add('hidden');$('driverApplyPanel').classList.add('hidden');
  $('catalogPanel').classList.add('hidden');
@@ -540,7 +552,7 @@ async function refreshSession(){
  }
  if(role==='seller'){
   $('accountRole').textContent='Peran: Penjual';
-  activePanelRole='seller';$('sellerProducts').classList.remove('hidden');setupSellerWorkspace();await loadSellerShop();return;
+  activePanelRole='seller';$('sellerProducts').classList.remove('hidden');setupSellerWorkspace();await loadSellerShop();$('sellerProducts').dataset.shopReady=$('sellerProducts').classList.contains('hidden')?'no':'yes';showSellerWorkspacePage('products');return;
  }
   // Semua akun berperan buyer diperiksa lebih dahulu untuk memastikan akun
  // yang pernah mengajukan driver tidak masuk ke katalog sebelum disetujui.
@@ -2316,11 +2328,48 @@ function collapseWorkspaceHeadings(panelId){
  }
  panel.dataset.sectionsReady='yes';
 }
+let phSellerWorkspaceReady=false;
+function showSellerWorkspacePage(page){
+ document.body.dataset.sellerPage=page;
+ const products=$('sellerProducts'),account=$('accountPanel'),setup=$('sellerPanel');
+ products?.classList.toggle('hidden',page==='account'||products.dataset.shopReady!=='yes');
+ account?.classList.toggle('hidden',page!=='account');
+ setup?.classList.toggle('hidden',page==='account'||products.dataset.shopReady==='yes');
+ ['products','orders','chat','finance'].forEach(key=>{const node=$('sellerPage'+key[0].toUpperCase()+key.slice(1));if(node)node.hidden=key!==page;});
+ document.querySelectorAll('.ph-seller-nav [data-seller-page]').forEach(button=>button.setAttribute('aria-current',button.dataset.sellerPage===page?'page':'false'));
+ window.scrollTo({top:0,behavior:'smooth'});
+}
 function setupSellerWorkspace(){
  collapseWorkspaceHeadings('sellerProducts');
  const location=$('legacyShopLocationBox');if(location&&!location.dataset.collapsible){const d=document.createElement('details');d.className='workspace-group';d.dataset.collapsible='yes';const summary=document.createElement('summary');summary.textContent='Lokasi penjemputan toko';const content=document.createElement('div');content.className='workspace-content';location.parentNode.insertBefore(d,location);d.append(summary,content);content.append(location);}
  const chat=$('sellerChatBox');if(chat&&!chat.dataset.collapsible){const d=document.createElement('details');d.className='workspace-group';d.dataset.collapsible='yes';const summary=document.createElement('summary');summary.textContent='Pesan dari pembeli';const content=document.createElement('div');content.className='workspace-content';chat.parentNode.insertBefore(d,chat);d.append(summary,content);content.append(chat);}
+ const panel=$('sellerProducts');
+ if(panel&&!panel.dataset.pagesReady){
+  const intro=document.createElement('div');intro.className='seller-workspace-intro';
+  while(panel.firstChild&&!(panel.firstChild.nodeType===1&&panel.firstChild.matches('details.workspace-group'))){intro.append(panel.firstChild);}
+  panel.prepend(intro);
+  const pages={products:document.createElement('section'),orders:document.createElement('section'),chat:document.createElement('section'),finance:document.createElement('section')};
+  Object.entries(pages).forEach(([key,node])=>{node.id='sellerPage'+key[0].toUpperCase()+key.slice(1);node.className='seller-workspace-page';node.hidden=key!=='products';});
+  const children=[...panel.childNodes].filter(node=>node!==intro);
+  children.forEach(node=>{
+   if(node.nodeType===1&&node.matches('details.workspace-group')){
+    const title=node.querySelector('summary')?.textContent.toLowerCase()||'';
+    const key=title.includes('pesanan barang')?'orders':title.includes('pesan dari pembeli')?'chat':title.includes('tagihan komisi')?'finance':'products';
+    pages[key].append(node);
+   }else pages.products.append(node);
+  });
+  Object.values(pages).forEach(node=>panel.append(node));
+  panel.dataset.pagesReady='yes';
+ }
+ document.body.classList.add('ph-seller-mode');
+ if(!phSellerWorkspaceReady){
+  const nav=document.createElement('nav');nav.className='ph-bottom-nav ph-seller-nav';nav.setAttribute('aria-label','Navigasi penjual');
+  nav.innerHTML='<button type="button" data-seller-page="products"><span class="ph-nav-icon">🏪</span>Toko</button><button type="button" data-seller-page="orders"><span class="ph-nav-icon">📦</span>Pesanan</button><button type="button" data-seller-page="chat"><span class="ph-nav-icon">💬</span>Chat</button><button type="button" data-seller-page="finance"><span class="ph-nav-icon">🧾</span>Komisi</button><button type="button" data-seller-page="account"><span class="ph-nav-icon">☺</span>Akun</button>';
+  document.body.appendChild(nav);nav.addEventListener('click',event=>{const button=event.target.closest('[data-seller-page]');if(button)showSellerWorkspacePage(button.dataset.sellerPage);});phSellerWorkspaceReady=true;
+ }
+ document.querySelector('.ph-seller-nav')?.classList.remove('hidden');
 }
+
 function setupAdminWorkspace(){collapseWorkspaceHeadings('adminPanel');}
 let phDriverWorkspaceReady=false;
 function showDriverWorkspacePage(page){
