@@ -121,6 +121,8 @@ body.ph-driver-mode .top,body.ph-driver-mode #rolePanel,body.ph-driver-mode #cat
 body.ph-driver-mode main.wrap{padding-top:12px;padding-bottom:104px}
 body.ph-driver-mode #driverPanel{display:block!important;border:0;background:transparent;box-shadow:none;padding:0;margin:0}
 body.ph-driver-mode #accountPanel{margin-top:10px}
+body.ph-driver-mode[data-driver-page="tasks"] #driverTasks .driver-history-card{display:none!important}
+body.ph-driver-mode[data-driver-page="history"] #driverTasks .driver-active-card{display:none!important}
 @media(min-width:760px){.ph-bottom-nav{left:50%;right:auto;transform:translateX(-50%);width:min(100%,560px);border:1px solid #e4ebe4;border-bottom:0;border-radius:18px 18px 0 0}}
 
 
@@ -2322,6 +2324,7 @@ function setupSellerWorkspace(){
 function setupAdminWorkspace(){collapseWorkspaceHeadings('adminPanel');}
 let phDriverWorkspaceReady=false;
 function showDriverWorkspacePage(page){
+  document.body.dataset.driverPage=page;
   const driverVisible=['tasks','history','help'].includes(page);
   $('driverPanel').classList.toggle('hidden',!driverVisible);
   $('accountPanel').classList.toggle('hidden',page!=='account');
