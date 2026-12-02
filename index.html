@@ -278,6 +278,7 @@ const SUPABASE_URL = 'https://wnnnhiocyyozlkfqupav.supabase.co';
 const SUPABASE_PUBLISHABLE_KEY = 'sb_publishable_zbG3DUtwN-jpvWATBhN77g_K6V_YbsI';
 const supabase = createClient(SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY);
 const $ = id => document.getElementById(id);
+let cartVerificationPending=false,cartVerificationFailed=false;
 // Detect recovery links before restoring any previously signed-in account session.
 const recoveryHashParams = new URLSearchParams(window.location.hash.replace(/^#/, ''));
 const recoveryQueryParams = new URLSearchParams(window.location.search);
@@ -1730,8 +1731,7 @@ function saveCart(){const key=cartStorageKey();if(key)localStorage.setItem(key,J
 function formatRupiah(n){return 'Rp '+Number(n||0).toLocaleString('id-ID');}
 function orderStatusLabel(s){return ({pending:'Menunggu konfirmasi',confirmed:'Dikonfirmasi',ready_for_pickup:'Siap dijemput driver',picked_up:'Sudah dijemput driver',delivered:'Terkirim',cancelled:'Dibatalkan'})[s]||s;}
 let checkoutInProgress=false;
-let cartVerificationPending=false;
-let cartVerificationFailed=false;
+
 let memoryCheckoutAttempts=new Map();
 function checkoutAttemptStorageKey(buyerId=activeBuyerId){return buyerId?'pasar-hanakau-checkout-attempt-'+buyerId:null;}
 async function checkoutPayloadFingerprint(payload){
