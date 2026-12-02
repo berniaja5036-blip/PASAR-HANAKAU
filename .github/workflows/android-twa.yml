@@ -180,7 +180,7 @@ jobs:
           for apk in app/build/outputs/apk/*/release/*.apk; do
             test -s "$apk"
             "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --verbose "$apk"
-            package="$(aapt dump badging "$apk" | sed -n "s/^package: name='\\([^']*\\)'.*/\\1/p")"
+            package="$("$ANDROID_HOME/build-tools/35.0.0/aapt" dump badging "$apk" | sed -n "s/^package: name='\\([^']*\\)'.*/\\1/p")"
             case "$apk" in
               */buyer/*) expected="id.pasarhanakau.mobile" ;;
               */driver/*) expected="id.pasarhanakau.driver" ;;
