@@ -162,7 +162,7 @@ jobs:
           if "BuildConfig.FLAVOR" not in activity or "PARTNER_HOME_URL" not in activity:
               raise SystemExit("Android role flavor routing is missing")
           for role in ("driver", "admin"):
-              if f'window.location.search).get("client")' not in root or f'data-entry-role="'+requestedClientRole' not in root:
+              if 'new URLSearchParams(window.location.search).get("client")' not in root or """[data-entry-role="'+requestedClientRole+'"]""" not in root:
                   raise SystemExit("Dedicated partner role auto-entry is missing")
               if f'data-entry-role="{role}"' not in root:
                   raise SystemExit(f"Root site is missing {role} entry")
