@@ -91,7 +91,7 @@ public class MainActivity extends Activity {
             return;
         }
         if (!"buyer".equals(BuildConfig.FLAVOR)) {
-            if (notifyUser) notifyNotificationStatus("Notifikasi push Android untuk aplikasi ini akan diaktifkan setelah konfigurasi Firebase Driver/Admin disiapkan.", true);
+            if (notifyUser) notifyNotificationStatus("Izin Android sudah diperiksa, tetapi notifikasi push belum bisa didaftarkan: aplikasi Firebase khusus Driver/Admin belum tersedia. Aplikasi Pembeli tetap memakai konfigurasi Firebase-nya sendiri dan tidak diubah.", true);
             return;
         }
         FirebaseMessaging.getInstance().getToken().addOnSuccessListener(token -> {
