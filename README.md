@@ -4,7 +4,7 @@ Marketplace multi-penjual untuk tahap awal Desa Hanakau Jaya, Kecamatan Sungkai 
 
 ## Status saat ini
 
-Pasar Hanakau adalah marketplace web/PWA yang terhubung ke Supabase dan di-host melalui GitHub Pages, dengan tiga varian aplikasi Android internal (Pembeli, Driver, dan Admin). Sistem masih dalam uji coba terbatas dan **belum siap untuk peluncuran publik atau transaksi uang sungguhan**.
+Pasar Hanakau adalah marketplace web/PWA yang terhubung ke Supabase dan di-host melalui GitHub Pages, dengan empat varian aplikasi Android internal (Pembeli, Penjual, Driver, dan Admin). Sistem masih dalam uji coba terbatas dan **belum siap untuk peluncuran publik atau transaksi uang sungguhan**.
 
 Website: https://berniaja5036-blip.github.io/PASAR-HANAKAU/
 
@@ -27,23 +27,23 @@ Fitur-fitur tersebut sudah memiliki implementasi kode/database. Uji simulasi dat
 - Pembayaran pesanan pembeli saat ini **COD saja** (bayar langsung saat barang diterima); tidak ada payment gateway, top-up, atau dompet saldo. Pembayaran barang kepada penjual dan biaya pengantaran kepada driver masih diselesaikan di luar aplikasi.
 - Backend Web Push sudah tersedia dan pengujian notifikasi untuk peran Admin, Driver, Seller, dan Buyer pernah berhasil dilakukan secara terpisah. Pemeriksaan terakhir menemukan satu langganan aktif pada akun Buyer di browser/perangkat yang terakhir digunakan. Satu browser pada satu perangkat tidak otomatis berlangganan untuk semua akun; tiap akun/perangkat perlu mengaktifkan notifikasi sendiri. Pengujian jalur notifikasi dari setiap peristiwa pesanan masih perlu dilanjutkan.
 - WhatsApp belum terintegrasi.
-- Aplikasi Android internal memiliki tiga varian: Pembeli (beranda dan keranjang native), Driver, dan Admin. Ketiganya memakai backend marketplace yang sama; panel Driver/Admin masih berbasis WebView. GitHub Actions menghasilkan APK dan AAB bertanda tangan untuk pengujian internal; **belum dinyatakan rilis publik karena uji perangkat fisik masih diperlukan**.
+- Aplikasi Android internal memiliki empat varian: Pembeli (beranda dan keranjang native), Penjual, Driver, dan Admin. Keempatnya memakai backend marketplace yang sama; panel Penjual/Driver/Admin masih berbasis WebView. GitHub Actions menghasilkan APK dan AAB bertanda tangan untuk pengujian internal; **belum dinyatakan rilis publik karena uji perangkat fisik masih diperlukan**.
 - Ulasan produk dan penilaian driver dapat dikirim pembeli setelah pesanan diterima. Katalog kini menampilkan rata-rata dan jumlah ulasan produk; rincian pesanan menampilkan ringkasan rating driver. Teks ulasan dan identitas pembeli tetap tidak dibuka ke publik.
 - Validasi arsip backup database/Storage dan pemulihan pada runner terisolasi telah lulus pada 12 November 2026 (73 tabel database dan 8 file dari 4 bucket Storage). Pemulihan ke proyek Supabase baru belum diuji. Uji penerimaan langsung di perangkat dan pemeriksaan privasi operasional tetap perlu sebelum peluncuran publik.
 
-## Aplikasi Android (tiga varian uji coba internal)
+## Aplikasi Android (empat varian uji coba internal)
 
-Ketiga varian adalah aplikasi hybrid Android yang memakai backend Supabase Pasar Hanakau yang sama. Aplikasi saat ini **bukan Trusted Web Activity (TWA)**.
+Keempat varian adalah aplikasi hybrid Android yang memakai backend Supabase Pasar Hanakau yang sama. Aplikasi saat ini **bukan Trusted Web Activity (TWA)**.
 
 - **Pembeli** — Application ID `id.pasarhanakau.mobile`. Memiliki beranda, pencarian katalog, detail produk, dan keranjang native. Login, checkout COD, riwayat pesanan, chat, serta akun dibuka melalui jalur khusus `/buyer/?client=buyer`.
-- **Driver** — Application ID `id.pasarhanakau.driver`. Membuka situs marketplace dengan parameter client=driver, lalu memilih halaman masuk Driver secara otomatis. Panel tugas dan peta masih memakai WebView, bukan layar native.
+- **Penjual** — Application ID `id.pasarhanakau.seller`. Membuka situs marketplace dengan parameter client=seller, lalu memilih halaman masuk Penjual secara otomatis. Pengelolaan toko dan pesanan masih memakai WebView.\n- **Driver** — Application ID `id.pasarhanakau.driver`. Membuka situs marketplace dengan parameter client=driver, lalu memilih halaman masuk Driver secara otomatis. Panel tugas dan peta masih memakai WebView, bukan layar native.
 - **Admin** — Application ID `id.pasarhanakau.admin`. Membuka situs marketplace dengan parameter client=admin, lalu memilih halaman masuk Admin secara otomatis. Pendaftaran mandiri Admin tetap disembunyikan; hak Admin harus berasal dari backend yang berwenang.
-- Ketiga varian saat ini memakai `versionName 1.4.0` dan `versionCode 6`. Pertahankan Application ID Pembeli dan signing key yang sudah digunakan agar pembaruan aplikasi Pembeli tetap dapat dipasang di atas versi sebelumnya.
+- Keempat varian saat ini memakai konfigurasi versi yang dikelola bersama. Pertahankan seluruh Application ID dan signing key yang sudah digunakan agar pembaruan setiap aplikasi tetap dapat dipasang di atas versi sebelumnya.
 - Parameter `client` hanya mengatur navigasi awal aplikasi, **bukan** pemberian hak akses. Otorisasi tetap harus ditegakkan oleh Supabase Auth, RLS, RPC, dan Edge Functions. Aplikasi Driver/Admin tidak otomatis menyetujui atau menaikkan peran akun.
-- Workflow `.github/workflows/android-twa.yml` membangun APK dan AAB bertanda tangan untuk ketiga varian melalui GitHub Actions. Artefak disimpan selama 90 hari. Nama file workflow tersebut bersifat historis; build saat ini tetap menghasilkan aplikasi WebView, bukan TWA.
+- Workflow `.github/workflows/android-twa.yml` membangun APK dan AAB bertanda tangan untuk keempat varian melalui GitHub Actions. Artefak disimpan selama 90 hari. Nama file workflow tersebut bersifat historis; build saat ini tetap menghasilkan aplikasi WebView, bukan TWA.
 - Integrasi notifikasi FCM native saat ini baru dikonfigurasi untuk varian Pembeli. Varian Driver dan Admin belum mempunyai konfigurasi Firebase aplikasi masing-masing; jangan menganggap notifikasi native Android sudah tersedia pada kedua varian tersebut.
 - APK/AAB adalah paket untuk **uji internal**, bukan bukti siap rilis publik. Uji instalasi dan pembaruan ketiga paket, login dengan akun uji sesuai peran, pembatasan akses, tautan eksternal, lokasi, unggahan, notifikasi, dan perilaku saat offline pada perangkat fisik.
-- Website/PWA tetap dipublikasikan terpisah melalui GitHub Pages. Aplikasi Pembeli memakai jalur `/buyer/`; aplikasi Driver/Admin memakai root website dengan parameter peran. Jangan mengubah origin atau Application ID tanpa rencana migrasi dan pengujian pembaruan.
+- Website/PWA tetap dipublikasikan terpisah melalui GitHub Pages. Aplikasi Pembeli memakai jalur `/buyer/`; aplikasi Penjual/Driver/Admin memakai root website dengan parameter peran. Jangan mengubah origin atau Application ID tanpa rencana migrasi dan pengujian pembaruan.
 - Jangan mengunggah AAB ke Play Store atau menyebut APK sebagai rilis publik sebelum uji perangkat, audit privasi, dan persyaratan Play Console benar-benar selesai. Jangan pernah menyimpan keystore atau kata sandinya di repositori/chat.
 
 
