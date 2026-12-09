@@ -641,6 +641,15 @@ if (!nativeCartBridgeSource.includes('registerFcmToken(String accessToken)') ||
   process.exit(1);
 }
 
+const androidGradleSource = readFileSync('android/app/build.gradle', 'utf8');
+if (!nativeCartBridgeSource.includes('FirebaseApp.getApps(this).isEmpty()') ||
+    nativeCartBridgeSource.includes('if (!"buyer".equals(BuildConfig.FLAVOR))') ||
+    !androidGradleSource.includes('file("src/${flavor}/google-services.json")') ||
+    !androidGradleSource.includes('task.enabled = flavorConfig != null && flavorConfig.exists()')) {
+  console.error('Every Android role must register FCM when its own Firebase config exists, while remaining buildable without unregistered partner configs.');
+  process.exit(1);
+}
+
 const adminOrderMarkupStart = html.indexOf('<h3>Ringkasan pesanan</h3>');
 const adminOrderMarkupEnd = html.indexOf('<h3>Pengajuan toko</h3>', adminOrderMarkupStart);
 const adminOrderMarkup = adminOrderMarkupStart >= 0 && adminOrderMarkupEnd > adminOrderMarkupStart
