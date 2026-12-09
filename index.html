@@ -1583,7 +1583,7 @@ async function loadDriverTasks({append=false}={}){
 $('refreshDriverTasks').addEventListener('click',async()=>{
  const button=$('refreshDriverTasks'),status=$('driverTaskPaginationStatus');
  if(button.disabled)return;
- if(driverTasksLoading){driverTasksRefreshQueued=true;button.textContent='↻ Menunggu…';if(status)status.textContent='Permintaan pembaruan dicatat. Daftar tugas akan dimuat ulang setelah proses saat ini selesai.';return;}
+ if(driverTasksLoading){driverTasksRefreshQueued=true;if(status)status.textContent='Permintaan pembaruan dicatat. Daftar tugas akan dimuat ulang setelah proses saat ini selesai.';return;}
  const original=button.textContent;
  button.disabled=true;button.textContent='↻ Memuat ulang…';
  if(status){status.hidden=false;status.textContent='Menghubungkan ke server dan memperbarui tugas driver…';}
