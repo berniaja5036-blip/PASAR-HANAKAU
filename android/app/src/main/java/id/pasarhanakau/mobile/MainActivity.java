@@ -25,6 +25,7 @@ import android.webkit.WebViewClient;
 import android.widget.FrameLayout;
 import android.widget.ProgressBar;
 import android.widget.Toast;
+import com.google.firebase.FirebaseApp;
 import com.google.firebase.messaging.FirebaseMessaging;
 import org.json.JSONObject;
 import java.io.OutputStream;
@@ -90,8 +91,11 @@ public class MainActivity extends Activity {
             if (notifyUser) notifyNotificationStatus("Sesi masuk tidak ditemukan. Silakan masuk kembali.", true);
             return;
         }
-        if (!"buyer".equals(BuildConfig.FLAVOR)) {
-            if (notifyUser) notifyNotificationStatus("Izin Android sudah diperiksa, tetapi notifikasi push belum bisa didaftarkan: aplikasi Firebase khusus Driver/Admin belum tersedia. Aplikasi Pembeli tetap memakai konfigurasi Firebase-nya sendiri dan tidak diubah.", true);
+        if (FirebaseApp.getApps(this).isEmpty()) {
+            if (notifyUser) notifyNotificationStatus(
+                    "Konfigurasi Firebase untuk aplikasi " + BuildConfig.FLAVOR
+                            + " belum tersedia. Notifikasi belum dapat diaktifkan. Setelah konfigurasi aplikasi ini ditambahkan, coba lagi.",
+                    true);
             return;
         }
         FirebaseMessaging.getInstance().getToken().addOnSuccessListener(token -> {
