@@ -1466,9 +1466,10 @@ let driverTasksLoadedCount=0;
 let driverTasksCursor=null;
 let driverTasksHasMore=false;
 let driverTasksLoading=false;
+let driverTasksRefreshQueued=false;
 async function loadDriverTasks({append=false}={}){
  const box=$('driverTasks');if(!box)return;
- if(driverTasksLoading)return;
+ if(driverTasksLoading){if(!append)driverTasksRefreshQueued=true;return;}
  if(append&&(!driverTasksHasMore||!driverTasksCursor))return;
  driverTasksLoading=true;
  const loadMoreButton=$('loadMoreDriverTasks');
@@ -1576,11 +1577,13 @@ async function loadDriverTasks({append=false}={}){
  }finally{
   driverTasksLoading=false;
   if(loadMoreButton){loadMoreButton.hidden=!driverTasksHasMore;loadMoreButton.disabled=false;loadMoreButton.textContent='Muat 20 tugas sebelumnya';}
+  if(driverTasksRefreshQueued){driverTasksRefreshQueued=false;Promise.resolve().then(()=>loadDriverTasks());}
  }
 }
 $('refreshDriverTasks').addEventListener('click',async()=>{
  const button=$('refreshDriverTasks'),status=$('driverTaskPaginationStatus');
- if(button.disabled||driverTasksLoading)return;
+ if(button.disabled)return;
+ if(driverTasksLoading){driverTasksRefreshQueued=true;button.textContent='↻ Menunggu…';if(status)status.textContent='Permintaan pembaruan dicatat. Daftar tugas akan dimuat ulang setelah proses saat ini selesai.';return;}
  const original=button.textContent;
  button.disabled=true;button.textContent='↻ Memuat ulang…';
  if(status){status.hidden=false;status.textContent='Menghubungkan ke server dan memperbarui tugas driver…';}
