@@ -561,7 +561,7 @@ async function refreshSession(){
  }
   // Semua akun berperan buyer diperiksa lebih dahulu untuk memastikan akun
  // yang pernah mengajukan driver tidak masuk ke katalog sebelum disetujui.
- const {data:driverApplication,error:driverLookupError}=await supabase.from('driver_applications').select('status').eq('user_id',session.user.id).maybeSingle();
+ const {data:driverApplication,error:driverLookupError}=await supabase.from('driver_applications').select('status,vehicle_type,vehicle_plate,ktp_image_path,face_image_path').eq('user_id',session.user.id).maybeSingle();
  if(driverLookupError){
   if(requestedRole==='driver'||role==='driver'){
    $('accountRole').textContent='Peran: Driver • status menunggu pemeriksaan';
@@ -583,13 +583,14 @@ async function refreshSession(){
   activePanelRole='driver-application';$('driverApplyPanel').classList.remove('hidden');
   const {data:driverProfile}=await supabase.from('profiles').select('full_name,phone,full_address').eq('id',session.user.id).maybeSingle();
   $('driverProfileSummary').textContent=(driverProfile?.full_name||'Nama belum diisi')+' • WA: '+(driverProfile?.phone||'Belum diisi')+' • '+(driverProfile?.full_address||'Alamat belum diisi');
+  if(driverApplication){$('driverVehicle').value=driverApplication.vehicle_type||'';$('driverPlate').value=driverApplication.vehicle_plate||'';}
   const status=driverApplication?.status||'not_submitted';
   if(status==='pending'){
    $('accountRole').textContent='Peran: Driver • Menunggu persetujuan admin';
-   $('driverApplyMessage').textContent='Pendaftaran driver Anda sedang diperiksa admin. Selama menunggu, fitur pembeli, katalog, dan pemesanan dikunci.';
+   $('driverApplyMessage').textContent='Pendaftaran driver Anda sedang diperiksa admin. Jika dokumen atau data kendaraan belum lengkap, perbaiki melalui formulir di bawah lalu kirim ulang. Fitur pembeli dan pemesanan tetap dikunci.';
   }else if(status==='rejected'){
    $('accountRole').textContent='Peran: Driver • Pengajuan ditolak';
-   $('driverApplyMessage').textContent='Pengajuan driver ditolak admin. Hubungi admin untuk mengetahui alasan dan meminta arahan sebelum mengajukan kembali.';
+   $('driverApplyMessage').textContent='Pengajuan driver ditolak admin. Perbaiki data kendaraan dan unggah kembali foto KTP serta foto wajah, lalu kirim ulang untuk diperiksa admin.';
   }else if(status==='approved'){
    $('accountRole').textContent='Peran: Driver • Persetujuan tercatat, peran sedang disinkronkan';
    $('driverApplyMessage').textContent='Pengajuan sudah disetujui. Silakan keluar lalu masuk kembali. Jika status ini tetap muncul, hubungi admin.';
@@ -597,7 +598,8 @@ async function refreshSession(){
    $('accountRole').textContent='Peran: Driver • Belum mengajukan';
    $('driverApplyMessage').textContent='Lengkapi data kendaraan dan unggah kedua foto untuk mengajukan pendaftaran driver.';
   }
-  const showForm=status==='not_submitted';
+  const showForm=status==='not_submitted'||status==='pending'||status==='rejected';
+  $('applyDriver').textContent=status==='not_submitted'?'Ajukan menjadi driver':'Simpan perbaikan & kirim ulang';
   for(const id of ['driverVehicle','driverPlate','driverKtp','driverFace','applyDriver'])$(id).classList.toggle('hidden',!showForm);
   for(const id of ['driverVehicle','driverPlate','driverKtp','driverFace'])document.querySelector('label[for="'+id+'"]')?.classList.toggle('hidden',!showForm);
   $('applyDriver').disabled=!showForm;
@@ -619,9 +621,9 @@ $('signUp').addEventListener('click',async()=>{if(signupFormJustOpened){signupFo
 $('applyDriver').addEventListener('click',async()=>{
  const btn=$('applyDriver');btn.disabled=true;
  const {data:{session}}=await supabase.auth.getSession();if(!session){btn.disabled=false;message('driverApplyMessage','Silakan masuk terlebih dahulu.',true);return}
- const {data:existing,error:checkError}=await supabase.from('driver_applications').select('status').eq('user_id',session.user.id).maybeSingle();
+ const {data:existing,error:checkError}=await supabase.from('driver_applications').select('status,ktp_image_path,face_image_path').eq('user_id',session.user.id).maybeSingle();
  if(checkError){btn.disabled=true;message('driverApplyMessage','Status pendaftaran belum dapat diperiksa: '+checkError.message+'. Muat ulang halaman sebelum mencoba lagi.',true);return}
- if(existing){const statusText={pending:'Menunggu persetujuan admin',approved:'Sudah disetujui sebagai driver',rejected:'Ditolak admin'}[existing.status]||existing.status;message('driverApplyMessage','Anda sudah memiliki pendaftaran driver: '+statusText+'. Tidak perlu mendaftar ulang.');return}
+ if(existing&&existing.status==='approved'){message('driverApplyMessage','Data persyaratan sudah disetujui dan dikunci. Hubungi admin jika perlu perubahan resmi.',true);return}
  const vehicle_type=$('driverVehicle').value.trim(),vehicle_plate=$('driverPlate').value.trim();
  const {data:profile,error:profileError}=await supabase.from('profiles').select('phone,full_address').eq('id',session.user.id).single();
  const ktp=$('driverKtp').files[0],face=$('driverFace').files[0];
@@ -636,7 +638,10 @@ $('applyDriver').addEventListener('click',async()=>{
  if(up1.error){$('applyDriver').disabled=false;message('driverApplyMessage','Unggah KTP gagal: '+up1.error.message,true);return}
  const up2=await supabase.storage.from('driver-private-documents').upload(facePath,face,{contentType:face.type,upsert:false});
  if(up2.error){await supabase.storage.from('driver-private-documents').remove([ktpPath]);$('applyDriver').disabled=false;message('driverApplyMessage','Unggah foto wajah gagal: '+up2.error.message,true);return}
- const {error}=await supabase.from('driver_applications').insert({user_id:session.user.id,vehicle_type,vehicle_plate,whatsapp_number:profile.phone,ktp_image_path:ktpPath,face_image_path:facePath});
+ const saveResult=existing
+  ?await supabase.rpc('driver_resubmit_application',{p_vehicle_type:vehicle_type,p_vehicle_plate:vehicle_plate,p_ktp_image_path:ktpPath,p_face_image_path:facePath})
+  :await supabase.from('driver_applications').insert({user_id:session.user.id,vehicle_type,vehicle_plate,whatsapp_number:profile.phone,ktp_image_path:ktpPath,face_image_path:facePath});
+ const error=saveResult.error;
  $('applyDriver').disabled=false;
  if(error){
   await supabase.storage.from('driver-private-documents').remove([ktpPath,facePath]);
@@ -651,7 +656,8 @@ $('applyDriver').addEventListener('click',async()=>{
   }
   return;
  }
- message('driverApplyMessage','Pendaftaran terkirim. Admin akan memeriksa data dan dokumen Anda.');
+ if(existing){const oldPaths=[existing.ktp_image_path,existing.face_image_path].filter(Boolean);if(oldPaths.length)await supabase.storage.from('driver-private-documents').remove(oldPaths);}
+ message('driverApplyMessage',existing?'Perbaikan berhasil dikirim ulang. Status kembali menunggu pemeriksaan admin.':'Pendaftaran terkirim. Admin akan memeriksa data dan dokumen Anda.');
  btn.disabled=true;
 });
 $('submitSeller').addEventListener('click',async()=>{
