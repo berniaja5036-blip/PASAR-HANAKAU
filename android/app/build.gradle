@@ -85,10 +85,14 @@ android {
     }
 }
 
-// Firebase config currently exists only for Buyer; skip other flavor processing until registered.
+// Enable Google Services for each role only when its own Firebase app config exists.
+// Buyer keeps the root config; partner configs belong in src/<flavor>/google-services.json.
 tasks.configureEach { task ->
-    if (task.name.toLowerCase().contains('googleservices') && !task.name.toLowerCase().contains('buyer')) {
-        task.enabled = false
+    def taskName = task.name.toLowerCase(Locale.ROOT)
+    if (taskName.contains('googleservices') && !taskName.contains('buyer')) {
+        def flavor = ['seller', 'driver', 'admin'].find { taskName.contains(it) }
+        def flavorConfig = flavor == null ? null : file("src/${flavor}/google-services.json")
+        task.enabled = flavorConfig != null && flavorConfig.exists()
     }
 }
 
