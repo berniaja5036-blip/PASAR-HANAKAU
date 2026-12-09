@@ -1296,9 +1296,10 @@ async function loadAdminDriverDocumentRepairs(){
  const cards=await Promise.all(data.map(async a=>{
   const [k,f]=await Promise.all([a.ktp_image_path?supabase.storage.from('driver-private-documents').createSignedUrl(a.ktp_image_path,300):Promise.resolve({data:null}),a.face_image_path?supabase.storage.from('driver-private-documents').createSignedUrl(a.face_image_path,300):Promise.resolve({data:null})]);
   const ktpOk=!!k.data?.signedUrl,faceOk=!!f.data?.signedUrl;
+  if(ktpOk&&faceOk)return null;
   return '<article class="tile"><b>'+escapeHtml(a.profiles?.full_name||'Driver')+'</b><p class="muted">WA: '+escapeHtml(a.whatsapp_number||a.profiles?.phone||'Belum diisi')+'<br>'+escapeHtml(a.vehicle_type||'Kendaraan belum diisi')+' • '+escapeHtml(a.vehicle_plate||'Plat belum diisi')+'</p><p>'+(ktpOk?'<a href="'+escapeHtml(k.data.signedUrl)+'" target="_blank" rel="noopener">Lihat KTP tersimpan</a>':'<b style="color:#b45309">KTP belum tersedia / tidak terbaca</b>')+' • '+(faceOk?'<a href="'+escapeHtml(f.data.signedUrl)+'" target="_blank" rel="noopener">Lihat foto wajah</a>':'<b style="color:#b45309">Foto wajah belum tersedia / tidak terbaca</b>')+'</p><div class="formgrid"><div><label for="repairKtp_'+a.id+'">Foto KTP baru (opsional jika sudah benar)</label><input class="field" id="repairKtp_'+a.id+'" type="file" accept="image/jpeg,image/png,image/webp"></div><div><label for="repairFace_'+a.id+'">Foto wajah baru (opsional jika sudah benar)</label><input class="field" id="repairFace_'+a.id+'" type="file" accept="image/jpeg,image/png,image/webp"></div></div><button class="btn" type="button" data-repair-driver-docs="'+a.id+'" data-driver-user="'+a.user_id+'">Simpan perbaikan dokumen</button><div class="status" id="repairStatus_'+a.id+'" role="status"></div></article>';
  }));
- box.innerHTML=cards.join('');
+ const visibleCards=cards.filter(Boolean);box.innerHTML=visibleCards.length?visibleCards.join(''):'Semua driver yang disetujui sudah memiliki dokumen lengkap dan tersimpan.';
 }
 $('adminDriverDocumentRepairs')?.addEventListener('click',async e=>{
  const btn=e.target.closest('[data-repair-driver-docs]');if(!btn)return;
