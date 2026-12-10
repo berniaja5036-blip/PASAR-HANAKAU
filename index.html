@@ -478,7 +478,7 @@ $("enablePushNotifications").addEventListener("click",async()=>{
    const {data:{session}}=await supabase.auth.getSession();
    if(!session?.access_token)throw new Error("Sesi akun berakhir. Silakan masuk kembali.");
    pushStage="mengaktifkan notifikasi Android";
-   window.PasarHanakauNative.enableNotifications(session.access_token);
+   window.PasarHanakauNative.postMessage(JSON.stringify({action:"enableNotifications",accessToken:session.access_token}));
    return;
   }
   if(!("serviceWorker" in navigator)||!("PushManager" in window)||!("Notification" in window))throw new Error("Notifikasi web tidak didukung pada browser ini. Gunakan aplikasi Android Pasar Hanakau untuk notifikasi perangkat.");
