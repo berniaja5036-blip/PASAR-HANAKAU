@@ -629,15 +629,19 @@ if (!pushNotificationSource.includes('FIREBASE_SERVICE_ACCOUNT') ||
   console.error('FCM delivery must use the server-side Firebase HTTP v1 service-account flow.');
   process.exit(1);
 }
-if (!nativeCartBridgeSource.includes('registerFcmToken(String accessToken)') ||
-    !nativeCartBridgeSource.includes('removeFcmToken(String accessToken)') ||
+if (!nativeCartBridgeSource.includes('WebViewCompat.addWebMessageListener') ||
+    !nativeCartBridgeSource.includes('Collections.singleton("https://" + APP_HOST)') ||
+    !nativeCartBridgeSource.includes('!isMainFrame') ||
+    !nativeCartBridgeSource.includes('"registerFcmToken".equals(action)') ||
+    !nativeCartBridgeSource.includes('"removeFcmToken".equals(action)') ||
     !nativeCartBridgeSource.includes('register_android_token') ||
     !nativeCartBridgeSource.includes('remove_android_token') ||
-    !buyerCartSource.includes('window.PasarHanakauNative?.registerFcmToken') ||
-    !buyerCartSource.includes('window.PasarHanakauNative.removeFcmToken') ||
+    !buyerCartSource.includes('action:"registerFcmToken"') ||
+    !buyerCartSource.includes('action:"removeFcmToken"') ||
+    !buyerCartSource.includes('PasarHanakauNative.postMessage') ||
     !nativeMessagingSource.includes('void onNewToken(String token)') ||
     !nativeMessagingSource.includes('.putString("fcm_token", token)')) {
-  console.error('Android and buyer WebView FCM token lifecycle must remain connected to the authenticated server endpoint.');
+  console.error('Origin-bound Android WebView messaging and the authenticated FCM token lifecycle must remain connected.');
   process.exit(1);
 }
 
