@@ -442,7 +442,7 @@ $("enablePushNotifications").addEventListener("click",async()=>{
   if(window.PasarHanakauNative&&typeof window.PasarHanakauNative.postMessage==="function"){
    pushStage="meminta izin notifikasi Android";
    message("pushStatusMessage","Memeriksa izin notifikasi Android…");
-   window.PasarHanakauNative.enableNotifications(session.access_token);
+   window.PasarHanakauNative.postMessage(JSON.stringify({action:"enableNotifications",accessToken:session.access_token}));
    return;
   }
   if(!("serviceWorker" in navigator)||!("PushManager" in window)||!("Notification" in window))throw new Error("Perangkat ini tidak mendukung Web Push. Gunakan aplikasi Pasar Hanakau Android versi terbaru.");
