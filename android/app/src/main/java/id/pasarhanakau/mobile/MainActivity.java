@@ -25,6 +25,11 @@ import android.webkit.WebViewClient;
 import android.widget.FrameLayout;
 import android.widget.ProgressBar;
 import android.widget.Toast;
+import androidx.webkit.JavaScriptReplyProxy;
+import androidx.webkit.WebMessageCompat;
+import androidx.webkit.WebViewCompat;
+import androidx.webkit.WebViewFeature;
+import java.util.Collections;
 import com.google.firebase.FirebaseApp;
 import com.google.firebase.messaging.FirebaseMessaging;
 import org.json.JSONObject;
@@ -46,13 +51,35 @@ public class MainActivity extends Activity {
     private WebView webView;
     private final ExecutorService notificationExecutor = Executors.newSingleThreadExecutor();
 
-    private class NativeNotificationBridge {
-        @JavascriptInterface
-        public void registerFcmToken(String accessToken) { syncFcmToken(accessToken, false); }
-        @JavascriptInterface
-        public void removeFcmToken(String accessToken) { syncFcmToken(accessToken, true); }
-        @JavascriptInterface
-        public void enableNotifications(String accessToken) { enableNativeNotifications(accessToken); }
+    private void handleNativeBridgeMessage(String rawMessage, Uri sourceOrigin, boolean isMainFrame) {
+        if (!isMainFrame || sourceOrigin == null
+                || !"https".equalsIgnoreCase(sourceOrigin.getScheme())
+                || !APP_HOST.equalsIgnoreCase(sourceOrigin.getHost())
+                || (sourceOrigin.getPort() != -1 && sourceOrigin.getPort() != 443)
+                || rawMessage == null || rawMessage.length() > 12000) {
+            return;
+        }
+        Uri currentPage = webView == null || webView.getUrl() == null
+                ? null : Uri.parse(webView.getUrl());
+        if (currentPage == null || !"https".equalsIgnoreCase(currentPage.getScheme())
+                || !APP_HOST.equalsIgnoreCase(currentPage.getHost())) {
+            return;
+        }
+        try {
+            JSONObject message = new JSONObject(rawMessage);
+            String action = message.optString("action", "");
+            String accessToken = message.optString("accessToken", "");
+            if (accessToken.isEmpty() || accessToken.length() > 8192) return;
+            if ("registerFcmToken".equals(action)) {
+                syncFcmToken(accessToken, false);
+            } else if ("removeFcmToken".equals(action)) {
+                syncFcmToken(accessToken, true);
+            } else if ("enableNotifications".equals(action)) {
+                enableNativeNotifications(accessToken);
+            }
+        } catch (Exception error) {
+            android.util.Log.w("PasarHanakauBridge", "Invalid native bridge message", error);
+        }
     }
 
     private String pendingNotificationAccessToken;
@@ -200,7 +227,15 @@ public class MainActivity extends Activity {
         });
 
         webView = new WebView(this);
-        webView.addJavascriptInterface(new NativeNotificationBridge(), "PasarHanakauNative");
+        if (WebViewFeature.isFeatureSupported(WebViewFeature.WEB_MESSAGE_LISTENER)) {
+            WebViewCompat.addWebMessageListener(
+                webView,
+                "PasarHanakauNative",
+                Collections.singleton("https://" + APP_HOST),
+                (view, message, sourceOrigin, isMainFrame, replyProxy) ->
+                    handleNativeBridgeMessage(message.getData(), sourceOrigin, isMainFrame)
+            );
+        }
         webView.setBackgroundColor(Color.rgb(243, 247, 242));
         WebSettings settings = webView.getSettings();
         settings.setJavaScriptEnabled(true);
@@ -365,7 +400,7 @@ public class MainActivity extends Activity {
         });
 
         if (Build.VERSION.SDK_INT >= 33 && checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) {
-            requestPermissions(new String[] { Manifest.permission.POST_NOTIFICATIONS }, 4105);
+            requestPermissions(new String[] { Manifest.permission.POST_NOTIFICATIONS }, NOTIFICATION_PERMISSION_REQUEST);
         }
 
         if (savedInstanceState == null) {
