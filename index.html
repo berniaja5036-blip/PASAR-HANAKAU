@@ -473,7 +473,7 @@ function pushBase64ToBytes(value){
 $("enablePushNotifications").addEventListener("click",async()=>{
  const button=$("enablePushNotifications");button.disabled=true;let pushStage="memeriksa dukungan notifikasi";
  try{
-  if(window.PasarHanakauNative&&typeof window.PasarHanakauNative.enableNotifications==="function"){
+  if(window.PasarHanakauNative&&typeof window.PasarHanakauNative.postMessage==="function"){
    if(!activeAccountUserId)throw new Error("Silakan masuk terlebih dahulu.");
    const {data:{session}}=await supabase.auth.getSession();
    if(!session?.access_token)throw new Error("Sesi akun berakhir. Silakan masuk kembali.");
