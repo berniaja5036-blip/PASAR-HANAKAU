@@ -1,0 +1,1 @@
+Approved Driver launcher artwork is stored at android/app/src/driver/res/drawable-nodpi/launcher_driver.png. This note documents the source asset for future maintenance.
