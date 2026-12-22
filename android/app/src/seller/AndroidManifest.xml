@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools">
+    <application
+        android:icon="@drawable/launcher_seller"
+        android:roundIcon="@drawable/launcher_seller"
+        tools:replace="android:icon,android:roundIcon" />
+</manifest>
