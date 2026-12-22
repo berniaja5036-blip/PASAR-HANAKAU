@@ -4,9 +4,11 @@ Marketplace multi-penjual untuk tahap awal Desa Hanakau Jaya, Kecamatan Sungkai 
 
 ## Status saat ini
 
-Pasar Hanakau adalah marketplace web/PWA yang terhubung ke Supabase dan di-host melalui GitHub Pages, dengan empat varian aplikasi Android internal (Pembeli, Penjual, Driver, dan Admin). Sistem masih dalam uji coba terbatas dan **belum siap untuk peluncuran publik atau transaksi uang sungguhan**.
+Pasar Hanakau adalah marketplace web/PWA yang terhubung ke Supabase dan di-host melalui GitHub Pages, dengan empat varian aplikasi Android internal (Pembeli, Penjual, Driver, dan Admin).
 
 Website: https://berniaja5036-blip.github.io/PASAR-HANAKAU/
+
+**Status uji perangkat:** pemilik proyek telah menguji langsung keempat aplikasi Android (Buyer, Seller, Driver, dan Admin) di HP dan melaporkan semuanya berjalan aman. Build Android bertanda tangan untuk empat varian juga berhasil di GitHub Actions. Pengujian tersebut merupakan uji internal; peluncuran publik tetap menunggu penyelesaian pemeriksaan operasional dan keamanan yang tercantum di bawah.
 
 ## Fitur yang sudah dibangun
 
@@ -19,19 +21,19 @@ Website: https://berniaja5036-blip.github.io/PASAR-HANAKAU/
 - Panel Admin untuk moderasi akun/toko/produk, statistik, laporan, voucher, pesanan, driver, dan tagihan komisi.
 - Notifikasi di dalam aplikasi dan backend Web Push/VAPID.
 
-Fitur-fitur tersebut sudah memiliki implementasi kode/database. Uji simulasi database dalam transaksi yang di-rollback telah lulus untuk pembatasan peran Buyer/Seller/Driver/Admin, pengiriman ulasan dan rating setelah pesanan diterima, serta checkout voucher 10%. Seluruh data simulasi dibatalkan dan tidak tertinggal. Uji penerimaan langsung di browser/perangkat pengguna, notifikasi push, dan pemulihan backup tetap harus diselesaikan sebelum peluncuran publik.
+Fitur-fitur tersebut sudah memiliki implementasi kode/database. Uji simulasi database dalam transaksi yang di-rollback telah lulus untuk pembatasan peran Buyer/Seller/Driver/Admin, pengiriman ulasan dan rating setelah pesanan diterima, serta checkout voucher 10%. Pemilik proyek juga telah menyelesaikan uji langsung keempat aplikasi Android di HP. Backup database dan Storage terbaru telah berhasil divalidasi serta dipulihkan pada runner sementara pada 22 Desember 2026. Pemulihan ke proyek Supabase baru dan uji penerimaan transaksi operasional dengan pengguna nyata belum diklaim selesai.
 
 ## Batasan yang masih berlaku
 
 - **Tarif ongkir masih nonaktif.** Checkout saat ini menghasilkan ongkir Rp0; jangan menganggapnya sebagai tarif final atau mengaktifkannya sebelum uji jarak jalan dan penyimpanan tarif selesai.
 - Pembayaran pesanan pembeli saat ini **COD saja** (bayar langsung saat barang diterima); tidak ada payment gateway, top-up, atau dompet saldo. Pembayaran barang kepada penjual dan biaya pengantaran kepada driver masih diselesaikan di luar aplikasi.
-- Backend Web Push sudah tersedia dan pengujian notifikasi untuk peran Admin, Driver, Seller, dan Buyer pernah berhasil dilakukan secara terpisah. Pemeriksaan terakhir menemukan satu langganan aktif pada akun Buyer di browser/perangkat yang terakhir digunakan. Satu browser pada satu perangkat tidak otomatis berlangganan untuk semua akun; tiap akun/perangkat perlu mengaktifkan notifikasi sendiri. Pengujian jalur notifikasi dari setiap peristiwa pesanan masih perlu dilanjutkan.
+- Notifikasi dalam aplikasi/Web Push telah diuji dan diterima pada pengujian sebelumnya. Build Android terakhir yang tercatat tidak menampilkan validasi konfigurasi Firebase khusus untuk varian Seller, Driver, dan Admin; karena itu jangan menjanjikan notifikasi FCM native pada ketiga varian tersebut sampai konfigurasi masing-masing diverifikasi. Setiap akun/perangkat tetap perlu mengaktifkan notifikasi sendiri.
 - WhatsApp belum terintegrasi.
-- Aplikasi Android internal memiliki empat varian: Pembeli (beranda dan keranjang native), Penjual, Driver, dan Admin. Keempatnya memakai backend marketplace yang sama; panel Penjual/Driver/Admin masih berbasis WebView. GitHub Actions menghasilkan APK dan AAB bertanda tangan untuk pengujian internal; **belum dinyatakan rilis publik karena uji perangkat fisik masih diperlukan**.
+- Aplikasi Android internal memiliki empat varian: Pembeli (beranda dan keranjang native), Penjual, Driver, dan Admin. Keempatnya memakai backend marketplace yang sama; panel Penjual/Driver/Admin masih berbasis WebView. Pemilik proyek telah menguji keempat aplikasi pada HP dan melaporkan semuanya berjalan aman. Build APK/AAB bertanda tangan terakhir berhasil pada 10 Desember 2026; artefak GitHub Actions tersedia sampai 10 Maret 2027. Build tersebut menggunakan versionCode 6 dan versionName 1.4.0. Uji kompatibilitas di banyak model Android dan pemulihan penuh ke proyek Supabase baru belum dilakukan.
 - Ulasan produk dan penilaian driver dapat dikirim pembeli setelah pesanan diterima. Katalog kini menampilkan rata-rata dan jumlah ulasan produk; rincian pesanan menampilkan ringkasan rating driver. Teks ulasan dan identitas pembeli tetap tidak dibuka ke publik.
 - Validasi arsip backup database/Storage dan pemulihan pada runner terisolasi telah lulus pada 12 November 2026 (73 tabel database dan 8 file dari 4 bucket Storage). Pemulihan ke proyek Supabase baru belum diuji. Uji penerimaan langsung di perangkat dan pemeriksaan privasi operasional tetap perlu sebelum peluncuran publik.
 
-**Peringatan operasional terbaru (6 Desember 2026):** workflow backup database berhasil, tetapi workflow backup Storage gagal dengan pesan `Invalid access token`; validasi backup gabungan juga gagal karena arsip Storage terbaru tidak tersedia. Hasil pemulihan terisolasi 12 November tetap merupakan bukti historis, bukan bukti bahwa backup Storage terbaru berhasil. Sampai workflow Storage kembali sukses dan arsipnya tervalidasi, cadangan terbaru belum lengkap. Perbarui secret `SUPABASE_ACCESS_TOKEN` di GitHub Actions dengan token Supabase yang masih berlaku; jangan pernah menaruh token di chat atau repositori. Setelah diperbarui, jalankan workflow Storage backup dan validasi backup, lalu periksa kedua hasilnya.
+**Status backup terbaru (22 Desember 2026):** workflow backup database berhasil, workflow backup Storage berhasil, dan workflow validasi backup gabungan berhasil. Validasi memeriksa checksum, mendekripsi arsip, memeriksa struktur PostgreSQL, memulihkan database ke PostgreSQL sementara, serta mengekstrak arsip Storage dan memeriksa keempat bucket. Artefak backup GitHub tetap disimpan 14 hari; unduh salinan ke penyimpanan milik sendiri secara berkala. Keberhasilan pemulihan sementara bukan pengganti uji pemulihan penuh pada proyek Supabase terpisah.
 
 ## Aplikasi Android (empat varian uji coba internal)
 
@@ -90,8 +92,9 @@ Setiap artefak disimpan GitHub selama 14 hari. Unduh salinan berkala ke tempat p
 
 ## Tahap berikutnya
 
-1. Uji APK Pembeli pada HP fisik: instalasi/pembaruan, beranda, keranjang, sinkronisasi ke akun, checkout COD, riwayat pesanan, lokasi, unggahan, dan pemulihan setelah aplikasi ditutup paksa.
-2. Lanjutkan audit penerimaan Buyer–Seller–Admin–Driver di akun uji; jangan memakai transaksi uang sungguhan.
-3. Selesaikan rancangan multi-role dan aplikasi Mitra/Admin hanya setelah tersedia database uji terisolasi serta seluruh dependensi RLS, RPC, Storage, trigger, dan Edge Function diuji.
-4. Uji rute dan tarif ongkir tanpa mengaktifkan tarif pada pengguna umum.
-5. Uji notifikasi per peristiwa pesanan dan prosedur pemulihan backup pada lingkungan terpisah.
+1. Aktifkan **Leaked Password Protection** di Supabase Authentication → Password Security; fitur ini masih terdeteksi nonaktif oleh pemeriksaan Supabase.
+2. Tinjau 31 peringatan fungsi `SECURITY DEFINER` satu per satu. Pemeriksaan saat ini memastikan tidak ada fungsi pada schema `public` yang dapat dieksekusi oleh role `anon`; jangan mencabut akses `authenticated` secara massal karena sejumlah RPC memang dipakai aplikasi dan memiliki pemeriksaan admin/kepemilikan di dalam fungsi.
+3. Tinjau peringatan beberapa kebijakan RLS permisif pada tabel iklan dan pembayaran. Ini merupakan peringatan optimasi; jangan mengubah kebijakan tanpa uji regresi karena beberapa kebijakan sengaja menggabungkan akses admin, seller, dan buyer.
+4. Pastikan konfigurasi Firebase native tersedia dan diuji terpisah untuk setiap varian yang membutuhkan notifikasi FCM. Jangan menganggap build berhasil sebagai bukti notifikasi native aktif.
+5. Sebelum menerima transaksi publik, lakukan uji operasional dengan akun uji dan transaksi tanpa uang sungguhan: pesanan COD, pembatalan, penugasan driver, komisi bulanan, iklan, voucher, dan penyelesaian ongkir sesuai kebijakan yang benar-benar diaktifkan.
+6. Lakukan uji pemulihan backup pada proyek Supabase terpisah sebelum menjadikan prosedur pemulihan sebagai rencana darurat produksi.
